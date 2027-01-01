@@ -3,6 +3,7 @@ package com.pim.app.notes
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -219,6 +220,93 @@ class NoteAsrTranscriptUiTest {
     }
 
     @Test
+    fun unresolvedRetranscriptionStillAllowsNoContentDispositionAndRetryIdReplay() {
+        val pending = NoteAsrRetranscriptionIntent(
+            taskId = taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = "88888888-8888-4888-8888-888888888888",
+            destination = null,
+            route = NoteAsrRouteConsent(
+                batchScopeConfirmed = false,
+                configRevision = "99999999-9999-4999-8999-999999999999",
+                confirmed = true,
+                consentVersion = "consent-v1",
+                executionMode = "realtime",
+                route = "local",
+            ),
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        var markedNoContent = false
+        var replayed = false
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task(), pendingRetranscriptions = listOf(pending)),
+                    segment = segment("当前人工文字").copy(status = "Retranscribing"),
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    onMarkNoContent = { markedNoContent = true },
+                    onReplayRetranscription = { replayed = true },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-replay-retranscription-$taskId-0")
+            .assertExists().assertIsEnabled().performClick()
+        compose.onNodeWithTag("note-asr-segment-actions-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-no-content-segment-$taskId-0")
+            .assertIsEnabled().performClick()
+        compose.onNodeWithText("确认标记").performClick()
+
+        assertEquals(true, replayed)
+        assertEquals(true, markedNoContent)
+    }
+
+    @Test
+    fun noContentDispositionKeepsLateCandidateVisibleWithoutAllowingAdoption() {
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task()),
+                    segment = segment("用户手改文字").copy(
+                        status = "NoContent",
+                        noContentMarked = true,
+                        pendingTranscript = "迟到的候选文字",
+                        transcriptManuallyModified = true,
+                    ),
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    onResolveTranscriptResult = { _, _, _ -> error("no-content segments cannot adopt a late candidate") },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-segment-no-content-$taskId-0").assertExists()
+        compose.onNodeWithTag("note-asr-pending-transcript-$taskId-0").assertExists()
+        compose.onNode(
+            hasText("迟到的候选文字") and
+                hasAnyAncestor(hasTestTag("note-asr-pending-transcript-$taskId-0")),
+            useUnmergedTree = true,
+        ).assertExists()
+        compose.onNodeWithTag("note-asr-keep-current-transcript-$taskId-0").assertDoesNotExist()
+        compose.onNodeWithTag("note-asr-adopt-new-transcript-$taskId-0").assertDoesNotExist()
+    }
+
+    @Test
     fun unknownRetranscriptionShowsChildTaskIdRefreshAndNoDuplicateAction() {
         val retryId = "77777777-7777-4777-8777-777777777777"
         var refreshed = false
@@ -350,6 +438,7 @@ class NoteAsrTranscriptUiTest {
         val gapSentences = listOf(
             NoteAsrTranscriptSentenceDto(
                 id = "sentence-a", ordinal = 0, startSeconds = 1.5, endSeconds = 2.0, text = "你好",
+                sourceRequestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", timestampEstimated = true,
             ),
             NoteAsrTranscriptSentenceDto(
                 id = "sentence-b", ordinal = 1, startSeconds = 2.5, endSeconds = 3.5, text = "世界",
@@ -377,6 +466,10 @@ class NoteAsrTranscriptUiTest {
             }
         }
         compose.onNodeWithTag("note-asr-sentence-$taskId-0-0").assertExists()
+        compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-0")
+            .assertExists().assertTextContains("≈")
+        compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-1")
+            .assertExists().assertTextContains("≈", substring = false)
         compose.onNodeWithTag("note-asr-sentence-$taskId-0-1").assertExists().performClick()
         compose.onNodeWithTag("note-asr-segment-timeline-fallback-$taskId-0").assertDoesNotExist()
         assertEquals(40_000L, playedOffset)

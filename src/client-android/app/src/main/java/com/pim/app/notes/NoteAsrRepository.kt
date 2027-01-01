@@ -355,6 +355,21 @@ class NoteAsrRepository @Inject constructor(
         }
     }
 
+    suspend fun replayRetranscription(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
+        initialize()
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).replayRetranscription(id, segmentIndex)
+                publish(message = "已按原 retryId 核对第 ${segmentIndex + 1} 段重转请求。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "核对第 ${segmentIndex + 1} 段重转请求"))
+            }
+        }
+    }
+
     suspend fun resolveTranscriptResult(
         id: String,
         segmentIndex: Int,

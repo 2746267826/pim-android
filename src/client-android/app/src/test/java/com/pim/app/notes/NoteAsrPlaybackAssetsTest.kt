@@ -3,11 +3,15 @@ package com.pim.app.notes
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingSession
 import com.pim.core.contract.AiAsrDestinationConsent
+import com.pim.core.contract.NoteAsrAttemptDto
+import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrTaskDto
+import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.core.network.BoundUploadSession
 import com.pim.app.TestPimApp
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
@@ -35,6 +39,78 @@ class NoteAsrPlaybackAssetsTest {
         assertEquals(fixture.session, plan.session)
         assertEquals(fixture.session.chunks.map { it.segment to it.index }, plan.assets.map { it.chunk.segment to it.chunk.index })
         assertTrue(plan.assets.all { it.path.endsWith(".wav") })
+    }
+
+    @Test fun playbackExportChainRetainsOriginalRecordingRangeAndAdoptedEstimatedSentenceEvidence() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val record = recordFor(fixture.snapshot, fixture.session)
+        val version = versionFor(fixture.snapshot)
+        val fileIndex = fixture.snapshot.files.indexOfFirst { file ->
+            file.kind == NoteMaterialKind.AudioChunk && file.recordingId == fixture.session.id
+        }
+        val audioFile = fixture.snapshot.files[fileIndex]
+        val sentence = NoteAsrTranscriptSentenceDto(
+            endSeconds = 2.0 / RecordingPolicy.SAMPLE_RATE,
+            id = "sentence-estimated",
+            ordinal = 0,
+            sourceRequestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            startSeconds = 1.0 / RecordingPolicy.SAMPLE_RATE,
+            text = "a",
+            timestampEstimated = true,
+        )
+        val segment = NoteAsrSegmentDto(
+            attempts = listOf(NoteAsrAttemptDto(
+                requestId = checkNotNull(sentence.sourceRequestId), status = "Succeeded",
+            )),
+            chunkIndex = 0,
+            index = 0,
+            recordingId = fixture.session.id,
+            recordingOffsetSamples = 0L,
+            recordingSegment = 1,
+            samples = fixture.session.chunks.first().samples,
+            sentences = listOf(sentence),
+            sourceFileIndex = fileIndex,
+            sourceOffsetSamples = 0L,
+            sourcePath = audioFile.path,
+            sourceSha256 = audioFile.sha256,
+            status = "Succeeded",
+            timelineOffsetSamples = 0L,
+            transcript = sentence.text,
+            transcriptManuallyModified = false,
+            transcriptResultIdentity = "adopted-result-identity",
+        )
+        val taskStore = NoteAsrTaskStore.at(java.io.File(temp.root, "asr-task-store"))
+        val task = checkNotNull(record.task)
+        taskStore.importRemote(
+            task,
+            BoundUploadSession(record.serverIdentity, record.ownerId),
+            record.ownerName,
+            fixture.input,
+        )
+        taskStore.mergeSegments(task.taskId, listOf(segment), task.totalSegments)
+        val checkpoint = taskStore.read(task.taskId)
+
+        val plan = playbackPlan(checkpoint, fixture.session.id, version)
+        val savedSegment = checkpoint.segments.single()
+        val savedSentence = checkNotNull(savedSegment.sentences).single()
+        val asset = checkNotNull(plan.assets.singleOrNull { it.fileIndex == fileIndex })
+
+        assertEquals(fixture.session.id, plan.session.id)
+        assertEquals(0, savedSegment.chunkIndex)
+        assertEquals(1, savedSegment.recordingSegment)
+        assertEquals(fixture.session.id, savedSegment.recordingId)
+        assertEquals(0L, savedSegment.recordingOffsetSamples)
+        assertEquals(fixture.session.chunks.first().samples, savedSegment.samples)
+        assertEquals(savedSegment.recordingOffsetSamples + savedSegment.samples, 4L)
+        assertEquals(1L, checkpoint.sentencePlaybackOffset(savedSegment, savedSentence))
+        assertEquals(audioFile.path, savedSegment.sourcePath)
+        assertEquals(fileIndex, savedSegment.sourceFileIndex)
+        assertEquals(audioFile.sha256, savedSegment.sourceSha256)
+        assertEquals(audioFile.path, asset.path)
+        assertEquals(audioFile.sha256, asset.sha256)
+        assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", savedSentence.sourceRequestId)
+        assertEquals(true, savedSentence.timestampEstimated)
+        assertEquals("adopted-result-identity", savedSegment.transcriptResultIdentity)
     }
 
     @Test fun mapsOpusOggAndHistoricalWavPathsByRecordingAndChunkIdentity() {

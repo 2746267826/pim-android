@@ -69,6 +69,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             stop = model::stopAsr,
             retry = model::retryAsr,
             retranscribeSegment = model::retranscribeAsrSegment,
+            replayRetranscription = model::replayAsrRetranscription,
             markNoContent = model::markAsrSegmentNoContent,
             restoreNoContent = model::restoreAsrSegmentNoContent,
             start = model::startAsr,

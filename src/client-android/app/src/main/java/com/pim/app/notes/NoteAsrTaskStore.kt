@@ -183,6 +183,7 @@ class NoteAsrTaskStore(private val root: File) {
         incoming: List<NoteAsrSegmentDto>,
         expectedTotal: Int,
         nowMillis: Long = System.currentTimeMillis(),
+        allowExplicitDispositionChange: Boolean = false,
     ): NoteAsrTaskRecord = update(id) { record ->
         require(record.task?.totalSegments == expectedTotal)
         incoming.forEach { segment ->
@@ -193,16 +194,28 @@ class NoteAsrTaskStore(private val root: File) {
         val previous = record.segments.associateBy { it.index }
         val merged = (record.segments + incoming.map { segment ->
             val old = previous[segment.index]
-            if (old != null && segment.transcript == null &&
+            if (old != null && old.isNoContentMarked() && !allowExplicitDispositionChange) {
+                segment.copy(
+                    status = old.status,
+                    noContentMarked = old.noContentMarked ?: true,
+                    transcript = old.transcript,
+                    sentences = old.sentences,
+                    hasPreviousTranscript = old.hasPreviousTranscript,
+                    transcriptEditing = old.transcriptEditing,
+                    transcriptManuallyModified = old.transcriptManuallyModified,
+                    transcriptManuallyCleared = old.transcriptManuallyCleared,
+                    transcriptResultIdentity = old.transcriptResultIdentity,
+                )
+            } else if (old != null && segment.transcript == null &&
                 (segment.isNoContentMarked() || segment.awaitingExplicitRetranscription == true ||
                     segment.status.equals("Retranscribing", ignoreCase = true))) {
                 segment.copy(
                     transcript = old.transcript,
                     sentences = segment.sentences ?: old.sentences,
-                    transcriptManuallyModified = segment.transcriptManuallyModified
-                        ?: old.transcriptManuallyModified,
-                    transcriptManuallyCleared = segment.transcriptManuallyCleared
-                        ?: old.transcriptManuallyCleared,
+                    transcriptManuallyModified = old.transcriptManuallyModified
+                        ?: segment.transcriptManuallyModified,
+                    transcriptManuallyCleared = old.transcriptManuallyCleared
+                        ?: segment.transcriptManuallyCleared,
                 )
             } else segment
         })

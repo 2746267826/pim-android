@@ -1131,6 +1131,9 @@ class NotesViewModel @Inject constructor(
     ) {
         viewModelScope.launch { asr.retranscribeSegment(id, segmentIndex, destination, route) }
     }
+    fun replayAsrRetranscription(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.replayRetranscription(id, segmentIndex) }
+    }
     fun resolveAsrTranscriptResult(
         id: String,
         segmentIndex: Int,

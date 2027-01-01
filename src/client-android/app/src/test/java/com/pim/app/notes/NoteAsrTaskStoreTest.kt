@@ -186,7 +186,10 @@ class NoteAsrTaskStoreTest {
         )
         store.mergeSegments(
             intent.taskId,
-            listOf(segment(0, "record-a", "Succeeded", "保留的人工文字").copy(samples = 192_000)),
+            listOf(segment(0, "record-a", "Succeeded", "保留的人工文字").copy(
+                samples = 192_000,
+                transcriptManuallyModified = true,
+            )),
             expectedTotal = 1,
         )
         store.mergeSegments(
@@ -195,6 +198,7 @@ class NoteAsrTaskStoreTest {
                 samples = 192_000,
                 noContentMarked = true,
                 hasPreviousTranscript = true,
+                transcriptManuallyModified = false,
             )),
             expectedTotal = 1,
         )
@@ -202,8 +206,71 @@ class NoteAsrTaskStoreTest {
         val loaded = store.read(intent.taskId)
         assertTrue(loaded.segments.single().isNoContentMarked())
         assertEquals("保留的人工文字", loaded.segments.single().transcript)
+        assertEquals(true, loaded.segments.single().transcriptManuallyModified)
         assertTrue(loaded.canClaimWholeComplete())
         assertTrue(loaded.statusView(target()).detail.contains("标记为无内容"))
+    }
+
+    @Test fun lateRetranscriptionCandidateCannotReplaceExplicitNoContentDispositionOrManualText() {
+        val store = store()
+        val record = store.createIntent(source.copy(recordings = 1), null, binding, "alice", destination, "auto")
+        store.importRemote(
+            task(record.taskId, phase = "Succeeded", completedSegments = 1, completedSamples = 192_000, totalSegments = 1),
+            binding, "alice", null,
+        )
+        val originalText = segment(0, "record-a", "Succeeded", "人工保留文字").copy(
+            samples = 192_000,
+            transcriptManuallyModified = true,
+        )
+        store.mergeSegments(record.taskId, listOf(originalText), expectedTotal = 1)
+        val pending = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store.read(record.taskId).task).revision,
+            destination = destination,
+            route = NoteAsrRouteConsent(
+                batchScopeConfirmed = false,
+                configRevision = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                confirmed = true,
+                consentVersion = "consent-v1",
+                executionMode = "realtime",
+                route = "cloud-asr",
+            ),
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store.update(record.taskId) { it.withPendingRetranscription(pending) }
+        store.mergeSegments(
+            record.taskId,
+            listOf(originalText.copy(status = "NoContent", noContentMarked = true)),
+            expectedTotal = 1,
+        )
+        val lateCandidate = originalText.copy(
+            status = "Succeeded",
+            noContentMarked = false,
+            transcript = "迟到的新候选",
+            pendingTranscript = "迟到的新候选",
+            transcriptManuallyModified = false,
+        )
+
+        val merged = store.mergeSegments(record.taskId, listOf(lateCandidate), expectedTotal = 1)
+        val segment = merged.segments.single()
+
+        assertTrue(segment.isNoContentMarked())
+        assertEquals(originalText.status, segment.status)
+        assertEquals("人工保留文字", segment.transcript)
+        assertEquals(true, segment.transcriptManuallyModified)
+        assertEquals("迟到的新候选", segment.pendingTranscript)
+        assertEquals(pending.retryId, merged.pendingRetranscriptionFor(0)?.retryId)
+
+        val restored = store.mergeSegments(
+            record.taskId,
+            listOf(lateCandidate.copy(status = "Succeeded", noContentMarked = false)),
+            expectedTotal = 1,
+            allowExplicitDispositionChange = true,
+        )
+        assertFalse(restored.segments.single().isNoContentMarked())
     }
 
     @Test fun invalidSentenceTimelineFallsBackAndValidTimelineProvidesSentencePlaybackOffset() {

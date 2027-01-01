@@ -42,6 +42,7 @@ data class NoteAsrActions(
     val stop: (String) -> Unit = {},
     val retry: (String, List<Int>) -> Unit = { _, _ -> },
     val retranscribeSegment: (String, Int, AiAsrDestinationConsent?, NoteAsrRouteConsent) -> Unit = { _, _, _, _ -> },
+    val replayRetranscription: (String, Int) -> Unit = { _, _ -> },
     val markNoContent: (String, Int) -> Unit = { _, _ -> },
     val restoreNoContent: (String, Int) -> Unit = { _, _ -> },
     val start: (String, NoteAsrDestinationDto, String) -> Unit = { _, _, _ -> },
@@ -697,6 +698,7 @@ private fun NoteAsrTaskDetail(
                         onRetranscribeThisSegment = { target, route ->
                             onRetranscribeSegment(segment.index, target, route)
                         },
+                        onReplayRetranscription = { onReplayRetranscription(record.taskId, segment.index) },
                         onMarkNoContent = { onMarkNoContent(segment.index) },
                         onRestoreNoContent = { onRestoreNoContent(segment.index) },
                         onResolveTranscriptResult = { choice, revision, resultIdentity ->
@@ -929,6 +931,7 @@ internal fun TranscriptSegmentRow(
     retranscriptionTargets: List<NoteAsrRetranscriptionTarget> = emptyList(),
     routeConfig: NoteAsrRouteConfigDto? = null,
     onRetranscribeThisSegment: (NoteAsrRetranscriptionTarget, NoteAsrRouteConsent) -> Unit = { _, _ -> },
+    onReplayRetranscription: () -> Unit = {},
     onMarkNoContent: () -> Unit = {},
     onRestoreNoContent: () -> Unit = {},
     onResolveTranscriptResult: (String, String, String) -> Unit = { _, _, _ -> },
@@ -946,10 +949,6 @@ internal fun TranscriptSegmentRow(
     val displayedResultFence = record.task?.revision?.let { revision ->
         revision to segment.transcriptCandidateIdentity()
     }
-    val segmentOperationUnresolved = pendingRetranscription?.requiresVerification == true ||
-        pendingRetranscription?.phase == NoteAsrIntentPhase.Prepared ||
-        pendingRetranscription?.phase == NoteAsrIntentPhase.Accepted ||
-        pendingResultChoice?.requiresVerification == true
     val defaultTarget = record.defaultRetranscriptionTarget(segment, retranscriptionTargets)
     var selectedTargetKey by rememberSaveable(
         record.taskId, segment.index, defaultTarget?.key, retranscriptionTargets.map { it.key },
@@ -1004,7 +1003,7 @@ internal fun TranscriptSegmentRow(
                         )
                         DropdownMenuItem(
                             text = { Text(if (noContent) "撤销无内容标记" else "标为无内容") },
-                            enabled = noContent || !segmentOperationUnresolved,
+                            enabled = true,
                             onClick = {
                                 actionMenuExpanded = false
                                 pendingAction = if (noContent) "restore" else "mark"
@@ -1019,8 +1018,24 @@ internal fun TranscriptSegmentRow(
                 }
             }
             if (pendingRetranscription?.blocksAnotherSubmission == true) {
-                PimStatusBanner("重新转写操作仍待核对。不会重复提交，请刷新原任务确认进度。",
+                PimStatusBanner(
+                    "重新转写操作仍待核对。先查询原子任务；未找到时核对原任务和片段，" +
+                        "身份未变再按同一 retryId 重放。",
                     PimStatusTone.Warning)
+                if (pendingRetranscription.phase in setOf(
+                        NoteAsrIntentPhase.Prepared,
+                        NoteAsrIntentPhase.Submitting,
+                        NoteAsrIntentPhase.VerificationPending,
+                        NoteAsrIntentPhase.Accepted,
+                    )) {
+                    TextButton(
+                        onClick = onReplayRetranscription,
+                        enabled = enabled,
+                        modifier = Modifier.testTag(
+                            "note-asr-replay-retranscription-${record.taskId}-${segment.index}",
+                        ),
+                    ) { Text("按原 retryId 核对或重放") }
+                }
             }
             val transcript = segment.transcript.orEmpty()
             if (noContent) {
@@ -1083,8 +1098,11 @@ internal fun TranscriptSegmentRow(
                         sentenceTimeline.forEach { sentence ->
                             val sentenceOffset = record.sentencePlaybackOffset(segment, sentence)
                             Text(
-                                "${sentenceRecordingRange(record, segment, sentence)} · ${sentence.speakerLabel()}" +
-                                    if (sentence.timestampEstimated != false) " · 估算" else "",
+                                (if (sentence.timestampEstimated == true) "≈" else "") +
+                                    "${sentenceRecordingRange(record, segment, sentence)} · ${sentence.speakerLabel()}",
+                                modifier = Modifier.testTag(
+                                    "note-asr-sentence-timing-${record.taskId}-${segment.index}-${sentence.ordinal}",
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1115,7 +1133,11 @@ internal fun TranscriptSegmentRow(
                     Text("新转写", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(pendingTranscript, style = MaterialTheme.typography.bodyMedium)
-                    if (pendingResultChoice?.requiresVerification == true) {
+                    if (noContent) {
+                        Text("此片段已标记为无内容。待处理候选会保留，撤销标记后可重新核对。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (pendingResultChoice?.requiresVerification == true) {
                         PimStatusBanner("结果选择回执待核对。刷新后读取原片段状态，只能继续同一选择。",
                             PimStatusTone.Warning)
                         Text("操作编号：" + pendingResultChoice.operationId, style = MaterialTheme.typography.bodySmall)

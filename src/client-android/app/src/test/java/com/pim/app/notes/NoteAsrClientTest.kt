@@ -10,6 +10,7 @@ import com.pim.core.contract.NoteAsrRouteConfigDtoApiResponse
 import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.contract.NoteAsrAttemptDto
 import com.pim.core.contract.NoteAsrSegmentDto
+import com.pim.core.contract.NoteAsrSegmentDispositionRequest
 import com.pim.core.contract.NoteAsrSegmentResultRequest
 import com.pim.core.contract.NoteAsrSegmentsDto
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
@@ -305,6 +306,337 @@ class NoteAsrClientTest {
         assertEquals(listOf(record.taskId to 0), server.retranscriptionEntryPoints)
     }
 
+    @Test fun persistedRetranscriptionIntentCanReplayAfterProcessExitBeforeTheFirstSend() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 1,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.Submitting,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+
+        val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+
+        assertEquals(listOf(savedIntent.retryId, record.taskId), server.retranscriptionLookups)
+        assertEquals(1, server.retranscriptionRequests.size)
+        assertEquals(savedIntent.retryId, server.retranscriptionRequests.single().retryId)
+        assertEquals(savedIntent.expectedRevision, server.retranscriptionRequests.single().expectedRevision)
+        assertEquals(savedIntent.destination, server.retranscriptionRequests.single().consent)
+        assertEquals(savedIntent.route, server.retranscriptionRequests.single().route)
+        assertEquals(listOf(savedIntent.segmentIndex), server.retranscriptionRequests.single().segmentIndexes)
+        assertEquals(1, server.retranscriptionCreations)
+        assertEquals(listOf(record.taskId to savedIntent.segmentIndex), server.retranscriptionEntryPoints)
+        assertNull(recovered.pendingRetranscriptionFor(savedIntent.segmentIndex))
+        assertEquals(savedIntent.retryId, recovered.segments.single { it.index == savedIntent.segmentIndex }.retranscriptionTaskId)
+    }
+
+    @Test fun retranscriptionRecoveryFindsExistingChildWithoutPostingAgain() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.acceptedRetranscriptions[savedIntent.retryId] =
+            server.task("Queued", totalSegments = 3, completedSegments = 3).copy(
+                taskId = savedIntent.retryId, sourceSegmentIndex = savedIntent.segmentIndex,
+            )
+        server.hideChildLookupOnceFor = savedIntent.retryId
+        server.advanceRevision("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        server.segmentOverrides[savedIntent.segmentIndex] = server.segment(savedIntent.segmentIndex).copy(
+            status = "Retranscribing",
+            retranscriptionStatus = "Queued",
+            retranscriptionTaskId = savedIntent.retryId,
+        )
+
+        val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+
+        assertEquals(savedIntent.retryId, server.retranscriptionLookups.first())
+        assertEquals(1, server.retranscriptionLookups.count { it == record.taskId })
+        assertTrue(server.retranscriptionRequests.isEmpty())
+        assertNull(recovered.pendingRetranscriptionFor(savedIntent.segmentIndex))
+        assertEquals(savedIntent.retryId, recovered.segments.single { it.index == savedIntent.segmentIndex }.retranscriptionTaskId)
+    }
+
+    @Test fun retranscriptionReplayUsesTheSameRetryIdWhenTheChildReadIsTemporarilyMissing() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 1,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.acceptedRetranscriptions[savedIntent.retryId] =
+            server.task("Queued", totalSegments = 3, completedSegments = 3).copy(
+                taskId = savedIntent.retryId, sourceSegmentIndex = savedIntent.segmentIndex,
+            )
+        server.retranscriptionCreations = 1
+        server.hideChildLookupOnceFor = savedIntent.retryId
+
+        val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+
+        assertEquals(1, server.retranscriptionRequests.size)
+        assertEquals(savedIntent.retryId, server.retranscriptionRequests.single().retryId)
+        assertEquals(record.taskId, server.retranscriptionEntryPoints.single().first)
+        assertEquals(savedIntent.segmentIndex, server.retranscriptionEntryPoints.single().second)
+        assertEquals(1, server.retranscriptionCreations)
+        assertEquals(setOf(savedIntent.retryId), server.acceptedRetranscriptions.keys)
+        assertNull(recovered.pendingRetranscriptionFor(savedIntent.segmentIndex))
+        assertEquals(savedIntent.retryId, recovered.segments.single { it.index == savedIntent.segmentIndex }.retranscriptionTaskId)
+    }
+
+    @Test fun retranscriptionRecoveryRejectsAChildForAnotherSegmentWithoutPosting() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.acceptedRetranscriptions[savedIntent.retryId] =
+            server.task("Queued", totalSegments = 3, completedSegments = 3).copy(
+                taskId = savedIntent.retryId, sourceSegmentIndex = 2,
+            )
+
+        try {
+            client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+            fail("Recovery must reject a child task attached to another segment")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("片段入口不匹配"))
+        }
+        assertTrue(server.retranscriptionRequests.isEmpty())
+    }
+
+    @Test fun changedOriginalRevisionEndsUnknownRetranscriptionWithoutKeepingItsFence() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.advanceRevision("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+
+        try {
+            client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+            fail("An operation from an old task revision must not be resent")
+        } catch (_: NoteAsrTaskMissingException) { }
+
+        assertEquals(0, server.retranscriptionRequests.size)
+        assertEquals(NoteAsrIntentPhase.Rejected, store().read(record.taskId).pendingRetranscriptionFor(0)?.phase)
+        assertTrue(store().read(record.taskId).lastProblem.orEmpty().contains("任務修訂已變化"))
+    }
+
+    @Test fun changedOriginalSegmentEntryPointEndsUnknownRetranscriptionWithoutPosting() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = NoteAsrRouteConsent(
+                batchScopeConfirmed = false,
+                configRevision = routeConfigRevision,
+                confirmed = true,
+                consentVersion = routeConsentVersion,
+                executionMode = "realtime",
+                route = "cloud-asr",
+            ),
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.segmentOverrides[0] = server.segment(0).copy(
+            status = "Failed",
+            transcript = null,
+            pendingTranscript = null,
+        )
+
+        try {
+            client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+            fail("An operation cannot be replayed after its original segment entry point changes")
+        } catch (_: NoteAsrTaskMissingException) { }
+
+        assertTrue(server.retranscriptionRequests.isEmpty())
+        assertEquals(NoteAsrIntentPhase.Rejected, store().read(record.taskId).pendingRetranscriptionFor(0)?.phase)
+        assertTrue(store().read(record.taskId).lastProblem.orEmpty().contains("原片段入口状态已变化"))
+    }
+
+    @Test fun explicitNoContentDispositionSupersedesAnUnknownUnsentRetranscription() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val savedIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(savedIntent) }
+        server.advanceRevision("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        server.segmentOverrides[0] = server.segment(0).copy(status = "NoContent", noContentMarked = true)
+
+        val resolved = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
+
+        assertTrue(resolved.segments.single { it.index == 0 }.isNoContentMarked())
+        assertNull(resolved.pendingRetranscriptionFor(0))
+        assertTrue(server.retranscriptionRequests.isEmpty())
+    }
+
+    @Test fun markingNoContentDuringUnknownRetranscriptionPreservesManualTextAgainstLateCandidate() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "用户保留的手改文字",
+            transcriptManuallyModified = true,
+        )
+        client(server).segments(record.taskId)
+        val pending = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = NoteAsrRouteConsent(
+                batchScopeConfirmed = false,
+                configRevision = routeConfigRevision,
+                confirmed = true,
+                consentVersion = routeConsentVersion,
+                executionMode = "realtime",
+                route = "cloud-asr",
+            ),
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(pending) }
+
+        val marked = client(server).markNoContent(record.taskId, 0)
+
+        assertTrue(marked.segments.single { it.index == 0 }.isNoContentMarked())
+        assertEquals("用户保留的手改文字", marked.segments.single { it.index == 0 }.transcript)
+        assertEquals(true, marked.segments.single { it.index == 0 }.transcriptManuallyModified)
+        assertEquals(1, server.segmentDispositionRequests.size)
+        assertEquals(record.taskId, server.segmentDispositionRequests.single().first)
+        assertEquals(0, server.segmentDispositionRequests.single().second)
+        assertTrue(server.retranscriptionRequests.isEmpty())
+
+        server.segmentOverrides[0] = server.segment(0).copy(
+            status = "Succeeded",
+            noContentMarked = false,
+            transcript = "迟到的候选文字",
+            pendingTranscript = "迟到的候选文字",
+            transcriptManuallyModified = false,
+        )
+        val refreshed = client(server).segments(record.taskId)
+        val segment = refreshed.segments.single { it.index == 0 }
+
+        assertTrue(segment.isNoContentMarked())
+        assertEquals("用户保留的手改文字", segment.transcript)
+        assertEquals(true, segment.transcriptManuallyModified)
+        assertEquals("迟到的候选文字", segment.pendingTranscript)
+        assertEquals(pending.retryId, refreshed.pendingRetranscriptionFor(0)?.retryId)
+        assertTrue(server.retranscriptionRequests.isEmpty())
+    }
+
     @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)
@@ -480,6 +812,43 @@ class NoteAsrClientTest {
         assertEquals("新转写文字", adopted.transcript)
         assertNull(adopted.pendingTranscript)
         assertNull(store().read(record.taskId).pendingTranscriptResult)
+    }
+
+    @Test fun adoptedTranscriptKeepsEstimatedSentenceTimingAndSourceRequestProvenance() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        val sourceRequestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val adoptedSentence = NoteAsrTranscriptSentenceDto(
+            endSeconds = 2.0 / 16_000,
+            id = "sentence-adopted-estimated",
+            ordinal = 0,
+            sourceRequestId = sourceRequestId,
+            startSeconds = 1.0 / 16_000,
+            text = "采用的句子",
+            timestampEstimated = true,
+        )
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "用户手改原文",
+            pendingTranscript = adoptedSentence.text,
+            pendingSentences = listOf(adoptedSentence),
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "adopted-estimated-candidate",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val fence = displayedTranscriptFence(record.taskId, 0)
+
+        client.resolveTranscriptResult(record.taskId, 0, "new", fence.first, fence.second)
+
+        val accepted = store().read(record.taskId).segments.single { it.index == 0 }
+        val sentence = checkNotNull(accepted.sentences).single()
+        assertEquals("采用的句子", accepted.transcript)
+        assertNull(accepted.pendingTranscript)
+        assertNull(accepted.pendingSentences)
+        assertEquals(sourceRequestId, sentence.sourceRequestId)
+        assertEquals(true, sentence.timestampEstimated)
+        assertEquals(1L, store().read(record.taskId).sentencePlaybackOffset(accepted, sentence))
     }
 
     @Test fun unknownKeepCurrentChoiceReplaysItsOperationWithoutReplacingHandwrittenText() = runBlocking {
@@ -824,6 +1193,8 @@ class NoteAsrClientTest {
         var getStatus: Int? = null
         var retryStatus: Int? = null
         var localRoute = false
+        var hideChildLookupOnceFor: String? = null
+        var retranscriptionCreations = 0
         var sourceCount = 0
         var sourceCalls = 0
         var sourceResponse: NoteAsrSourcesSnapshotDtoApiResponse? = null
@@ -831,6 +1202,9 @@ class NoteAsrClientTest {
         var segmentCalls = 0
         val retranscriptionRequests = mutableListOf<RetryNoteAsrRequest>()
         val retranscriptionEntryPoints = mutableListOf<Pair<String, Int>>()
+        val retranscriptionLookups = mutableListOf<String>()
+        val acceptedRetranscriptions = mutableMapOf<String, NoteAsrTaskDto>()
+        val segmentDispositionRequests = mutableListOf<Triple<String, Int, NoteAsrSegmentDispositionRequest>>()
         val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
         private val appliedTranscriptResultOperations = mutableSetOf<String>()
         val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
@@ -913,9 +1287,25 @@ class NoteAsrClientTest {
                         }
                     }
                 }
-                "getNoteAsrTask" -> getStatus?.let { status ->
-                    failCall(args!!, HttpException(Response.error<Any>(status, "".toResponseBody())))
-                } ?: NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
+                "getNoteAsrTask" -> {
+                    val requestedTaskId = args!![0] as String
+                    retranscriptionLookups += requestedTaskId
+                    val child = acceptedRetranscriptions[requestedTaskId]
+                    when {
+                        child != null && hideChildLookupOnceFor == requestedTaskId -> {
+                            hideChildLookupOnceFor = null
+                            failCall(args, HttpException(Response.error<Any>(404, "".toResponseBody())))
+                        }
+                        child != null -> NoteAsrTaskDtoApiResponse(0, child, "ok", "2026-10-29T00:00:00Z")
+                        requestedTaskId != taskId -> failCall(
+                            args, HttpException(Response.error<Any>(404, "".toResponseBody())),
+                        )
+                        getStatus != null -> failCall(
+                            args, HttpException(Response.error<Any>(checkNotNull(getStatus), "".toResponseBody())),
+                        )
+                        else -> NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
+                    }
+                }
                 "getNoteAsrTasks" -> NoteAsrTaskDtoIReadOnlyListApiResponse(
                     0, listOf(dto()), "ok", "2026-10-29T00:00:00Z",
                 )
@@ -1003,10 +1393,22 @@ class NoteAsrClientTest {
                         retranscriptionStarted.countDown()
                         check(releaseRetranscription.await(5, TimeUnit.SECONDS))
                     }
-                    if (loseRetranscription) {
+                    val existingChild = acceptedRetranscriptions[request.retryId]
+                    if (existingChild != null) {
+                        revision = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                        segmentOverrides[segmentIndex] = segment(segmentIndex).copy(
+                            status = "Retranscribing",
+                            retranscriptionStatus = "Queued",
+                            retranscriptionTaskId = request.retryId,
+                        )
+                        NoteAsrTaskDtoApiResponse(0, existingChild, "replayed", "2026-10-29T00:00:00Z")
+                    } else if (loseRetranscription) {
                         loseRetranscription = false
                         if (applyRetranscriptionBeforeLostReceipt) {
                             revision = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                            acceptedRetranscriptions[request.retryId] = dto().copy(
+                                taskId = request.retryId, sourceSegmentIndex = segmentIndex,
+                            )
                             segmentOverrides[segmentIndex] = segment(segmentIndex).copy(
                                 status = "Retranscribing",
                                 retranscriptionStatus = "unknown",
@@ -1016,6 +1418,10 @@ class NoteAsrClientTest {
                         failCall(args, IOException("synthetic lost retranscription receipt"))
                     } else {
                         revision = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                        acceptedRetranscriptions[request.retryId] = dto().copy(
+                            taskId = request.retryId, sourceSegmentIndex = segmentIndex,
+                        )
+                        retranscriptionCreations++
                         segmentOverrides[segmentIndex] = segment(segmentIndex).copy(
                             status = "Retranscribing",
                             retranscriptionStatus = "Queued",
@@ -1023,10 +1429,30 @@ class NoteAsrClientTest {
                         )
                         NoteAsrTaskDtoApiResponse(
                             0,
-                            dto().copy(taskId = request.retryId, sourceSegmentIndex = segmentIndex),
+                            checkNotNull(acceptedRetranscriptions[request.retryId]),
                             "ok", "2026-10-29T00:00:00Z",
                         )
                     }
+                }
+                "markNoteAsrSegmentNoContent", "restoreNoteAsrSegmentNoContent" -> {
+                    val requestedTaskId = args!![0] as String
+                    val segmentIndex = args[1] as Int
+                    val request = args[2] as NoteAsrSegmentDispositionRequest
+                    segmentDispositionRequests += Triple(requestedTaskId, segmentIndex, request)
+                    revision = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+                    val previous = segmentOverrides[segmentIndex] ?: segment(segmentIndex)
+                    segmentOverrides[segmentIndex] = if (method.name == "markNoteAsrSegmentNoContent") {
+                        previous.copy(
+                            status = "NoContent",
+                            noContentMarked = true,
+                            transcript = null,
+                            pendingTranscript = null,
+                            transcriptManuallyModified = false,
+                        )
+                    } else {
+                        previous.copy(status = "Succeeded", noContentMarked = false)
+                    }
+                    NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
                 }
                 "resolveNoteAsrSegmentTranscript" -> {
                     val segmentIndex = args!![1] as Int

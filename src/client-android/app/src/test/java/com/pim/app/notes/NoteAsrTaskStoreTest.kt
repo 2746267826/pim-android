@@ -177,6 +177,54 @@ class NoteAsrTaskStoreTest {
         assertFalse(after.canClaimWholeComplete())
     }
 
+    @Test fun mergeRejectsSegmentPageFromTaskRevisionThatChangedDuringRead() {
+        val store = store()
+        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
+        val firstRevision = "88888888-8888-4888-8888-888888888888"
+        val nextRevision = "99999999-9999-4999-9999-999999999999"
+        store.importRemote(
+            task(
+                intent.taskId,
+                phase = "Succeeded",
+                completedSegments = 1,
+                completedSamples = 192_000,
+                totalSegments = 1,
+                revision = firstRevision,
+            ),
+            binding,
+            "alice",
+            null,
+        )
+        store.importRemote(
+            task(
+                intent.taskId,
+                phase = "Succeeded",
+                completedSegments = 1,
+                completedSamples = 192_000,
+                totalSegments = 1,
+                revision = nextRevision,
+            ),
+            binding,
+            "alice",
+            null,
+        )
+
+        try {
+            store.mergeSegments(
+                intent.taskId,
+                listOf(segment(0, "record-a", "Succeeded", "旧修订片段")),
+                expectedTotal = 1,
+                expectedTaskRevision = firstRevision,
+            )
+            fail("A segment page from an older revision must be rejected")
+        } catch (_: IllegalArgumentException) { }
+
+        val current = store.read(intent.taskId)
+        assertEquals(nextRevision, current.task?.revision)
+        assertTrue(current.segments.isEmpty())
+        assertFalse(current.segmentsComplete)
+    }
+
     @Test fun noContentDispositionPreservesCachedTranscriptAndCountsAsProcessed() {
         val store = store()
         val intent = store.createIntent(source.copy(recordings = 1), null, binding, "alice", destination, "auto")

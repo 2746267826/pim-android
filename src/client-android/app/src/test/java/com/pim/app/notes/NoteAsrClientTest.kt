@@ -107,6 +107,31 @@ class NoteAsrClientTest {
         assertEquals(NoteAsrIntentPhase.Accepted, importedAfterLostReceipt.localPhase)
     }
 
+    @Test fun segmentPageIsRejectedWhenTaskRevisionChangesBeforeItIsMerged() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        val initialTask = server.task("Succeeded", totalSegments = 3, completedSegments = 3)
+        store().importRemote(initialTask, binding, "alice", null)
+        val nextRevision = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        server.afterSegmentPageRead = {
+            server.advanceRevision(nextRevision)
+            store().importRemote(
+                server.task("Succeeded", totalSegments = 3, completedSegments = 3),
+                binding, "alice", null,
+            )
+        }
+
+        try {
+            client(server).segments(record.taskId)
+            fail("A page read against the previous task revision must not be merged")
+        } catch (_: IllegalArgumentException) { }
+
+        val current = store().read(record.taskId)
+        assertEquals(nextRevision, current.task?.revision)
+        assertTrue(current.segments.isEmpty())
+        assertFalse(current.segmentsComplete)
+    }
+
     @Test fun lostCreateReceiptCanExplicitlyReplayTheSameTaskIdWithoutGet() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)
@@ -827,7 +852,7 @@ class NoteAsrClientTest {
         assertFalse(restored.isNoContentMarked())
         assertEquals("服务器当前文字", restored.transcript)
         assertNull(restored.pendingTranscript)
-        assertNull(restored.transcriptCandidateIdentity())
+        assertNull(restored.transcriptResultIdentity)
     }
 
     @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {
@@ -1392,6 +1417,7 @@ class NoteAsrClientTest {
         var sourceResponse: NoteAsrSourcesSnapshotDtoApiResponse? = null
         var sourceSnapshotIdForCall: ((Int) -> String)? = null
         var segmentCalls = 0
+        var afterSegmentPageRead: (() -> Unit)? = null
         val retranscriptionRequests = mutableListOf<RetryNoteAsrRequest>()
         val retranscriptionEntryPoints = mutableListOf<Pair<String, Int>>()
         val retranscriptionLookups = mutableListOf<String>()
@@ -1567,7 +1593,12 @@ class NoteAsrClientTest {
                     NoteAsrSegmentsDtoApiResponse(
                         0, NoteAsrSegmentsDto(items = items, offset = offset, total = totalSegments),
                         "ok", "2026-10-29T00:00:00Z",
-                    )
+                    ).also {
+                        afterSegmentPageRead?.also { afterRead ->
+                            afterSegmentPageRead = null
+                            afterRead()
+                        }
+                    }
                 }
                 "stopNoteAsrTask" -> {
                     phase = "Stopped"

@@ -167,7 +167,9 @@ class NoteAsrClient(
             val page = data(response)
             require(page.offset == offset && page.total == task.totalSegments && page.items.size <= pageSize)
             require(page.items.all { it.index in offset until minOf(offset + page.items.size, task.totalSegments) })
-            tasks.mergeSegments(id, page.items, task.totalSegments)
+            tasks.mergeSegments(
+                id, page.items, task.totalSegments, expectedTaskRevision = task.revision,
+            )
             offset += page.items.size
             require(page.items.isNotEmpty()) { "服务器分片分页没有进展" }
         }
@@ -762,6 +764,7 @@ class NoteAsrClient(
             tasks.mergeSegments(
                 id, listOf(preserved), loadedTask.totalSegments,
                 explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
+                expectedTaskRevision = loadedTask.revision,
             )
         }
         return tasks.read(id)
@@ -783,6 +786,7 @@ class NoteAsrClient(
             tasks.mergeSegments(
                 id, page, task.totalSegments,
                 explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
+                expectedTaskRevision = task.revision,
             )
         }
         return tasks.read(id)

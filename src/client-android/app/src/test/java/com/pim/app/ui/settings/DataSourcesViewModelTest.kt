@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +60,37 @@ class DataSourcesViewModelTest {
         assertEquals(2, loader.providerCalls)
     }
 
+    @Test
+    fun `account or server scope change discards a late provider response`() = runTest(dispatcher) {
+        val response = CompletableDeferred<List<FileProviderDto>>()
+        val loader = BlockingProviderLoader(response)
+        var scope = DataSourcesSessionScope("server-a", 1, "owner-a", "session-a", 1)
+        val viewModel = DataSourcesViewModel(loader) { scope }
+
+        viewModel.refresh()
+        dispatcher.scheduler.runCurrent()
+        scope = DataSourcesSessionScope("server-b", 2, "owner-b", "session-b", 2)
+        response.complete(listOf(testProvider(name = "new-account@example.com")))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
+        assertEquals("账号或服务器已切换，请刷新数据来源", viewModel.state.value.failure?.message)
+        assertFalse(viewModel.state.value.isLoading)
+    }
+
+    @Test
+    fun `providers are not queried without a server-bound authenticated account`() = runTest(dispatcher) {
+        val loader = OneFailureThenSuccessLoader(emptyList())
+        val viewModel = DataSourcesViewModel(loader) { null }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(0, loader.providerCalls)
+        assertEquals("请先登录当前服务器，再查看数据来源", viewModel.state.value.failure?.message)
+        assertFalse(viewModel.state.value.isLoading)
+    }
+
     private class OneFailureThenSuccessLoader(
         private val providers: List<FileProviderDto>,
     ) : FilesLoader {
@@ -96,5 +128,23 @@ class DataSourcesViewModelTest {
 
         override suspend fun text(id: String): Pair<String, Boolean> =
             error("The settings view model only reads provider metadata")
+    }
+
+    private class BlockingProviderLoader(
+        private val response: CompletableDeferred<List<FileProviderDto>>,
+    ) : FilesLoader {
+        override suspend fun providers(): List<FileProviderDto> = response.await()
+
+        override suspend fun list(
+            providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,
+        ): FilesListPage = error("The settings view model only reads provider metadata")
+
+        override suspend fun search(
+            query: String, providerId: String?, page: Int, pageSize: Int,
+        ): List<FileItemDto> = error("The settings view model only reads provider metadata")
+
+        override suspend fun item(id: String): FileItemDto = error("The settings view model only reads provider metadata")
+        override suspend fun downloadUrl(id: String): String = error("The settings view model only reads provider metadata")
+        override suspend fun text(id: String): Pair<String, Boolean> = error("The settings view model only reads provider metadata")
     }
 }

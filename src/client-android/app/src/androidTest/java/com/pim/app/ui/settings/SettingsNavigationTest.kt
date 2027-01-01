@@ -1,6 +1,7 @@
 package com.pim.app.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -62,7 +63,7 @@ class SettingsNavigationTest {
                 title = "同步与网络",
                 rowTag = "settings-entry-sync-network",
                 detailTag = "settings-detail-sync-network",
-                contentText = "自动同步仅限非流量网络",
+                contentTag = "settings-collection-sync",
             ),
             Entry(
                 title = "后台运行",
@@ -75,6 +76,11 @@ class SettingsNavigationTest {
                 rowTag = "settings-entry-event-mute",
                 detailTag = "settings-detail-event-mute",
                 contentTag = "settings-event-mute",
+            ),
+            Entry(
+                title = "通知",
+                rowTag = "settings-entry-notifications",
+                detailTag = "settings-detail-notifications",
             ),
             Entry(
                 title = "权限",
@@ -97,19 +103,19 @@ class SettingsNavigationTest {
                 title = "AI 与 ASR",
                 rowTag = "settings-entry-ai-asr",
                 detailTag = "settings-detail-ai-asr",
-                contentText = "尚未接入服务器共享模型",
+                contentText = "普通用户的结束后自动处理偏好和 ASR 路由尚无 Android API 契约",
             ),
             Entry(
                 title = "数据来源",
                 rowTag = "settings-entry-data-sources",
                 detailTag = "settings-detail-data-sources",
-                contentText = "去 Web 完成授权",
+                contentTag = "data-sources-platforms",
             ),
             Entry(
                 title = "本机模型与处理",
                 rowTag = "settings-entry-local-models",
                 detailTag = "settings-detail-local-models",
-                contentText = "尚未接入本机模型",
+                contentTag = "settings-local-processing-unavailable",
             ),
             Entry(
                 title = "外观",
@@ -117,6 +123,21 @@ class SettingsNavigationTest {
                 detailTag = "appearance-root",
                 backTag = "appearance-back",
                 contentTag = "appearance-system",
+            ),
+            Entry(
+                title = "存储与缓存",
+                rowTag = "settings-entry-storage-cache",
+                detailTag = "settings-detail-storage-cache",
+                backTag = "storage-cache-back",
+                contentTag = "storage-auto-cleanup",
+            ),
+            Entry(
+                title = "回收站",
+                rowTag = "settings-entry-recycle-bin",
+                detailTag = "recycle-bin-screen",
+                backTag = "recycle-bin-back",
+                contentText = "回收站",
+                titleTag = null,
             ),
             Entry(
                 title = "应用维护",
@@ -130,13 +151,18 @@ class SettingsNavigationTest {
         entries.forEach { entry ->
             compose.onNodeWithTag(entry.rowTag).performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithTag(entry.detailTag).assertIsDisplayed()
-            compose.onNodeWithTag("settings-detail-title").assertTextEquals(entry.title)
+            entry.titleTag?.let { compose.onNodeWithTag(it).assertTextEquals(entry.title) }
             entry.contentTag?.let { compose.onNodeWithTag(it).assertExists() }
             entry.contentText?.let { text ->
                 assertTrue(
                     "详情应显示“$text”",
                     compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty(),
                 )
+            }
+            if (entry.title == "AI 与 ASR") {
+                compose.onAllNodesWithText("API Key", substring = true).assertCountEquals(0)
+                compose.onAllNodesWithText("API 密钥", substring = true).assertCountEquals(0)
+                compose.onAllNodesWithText("调用统计", substring = true).assertCountEquals(0)
             }
             if (entry.title == "应用维护") {
                 compose.onNodeWithTag("maintenance-reset-defaults").performScrollTo().performClick()
@@ -151,6 +177,42 @@ class SettingsNavigationTest {
         }
     }
 
+    @Test
+    fun dataSourcesNavigatesPlatformDetailBackToPlatformsAndSettings() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-entry-data-sources").performScrollTo().performClick()
+        compose.onNodeWithTag("data-sources-platform-microsoft").performScrollTo().performClick()
+        compose.onNodeWithTag("data-sources-platform-detail").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("data-sources-platform-google").assertIsDisplayed()
+        compose.onNodeWithTag("data-sources-platform-google").performScrollTo().performClick()
+        compose.onNodeWithTag("data-sources-platform-back").performClick()
+        compose.onNodeWithTag("data-sources-platforms").assertIsDisplayed()
+        compose.onNodeWithTag("settings-detail-back").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-root").assertIsDisplayed()
+    }
+
+    @Test
+    fun syncDetailSeparatesCollectionNetworkPreferenceFromNotesFilesAndRecordings() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-entry-sync-network").performScrollTo().performClick()
+
+        compose.onNodeWithTag("settings-collection-sync").assertIsDisplayed()
+        compose.onNodeWithTag("settings-collection-unmetered-only").assertIsDisplayed()
+        compose.onNodeWithTag("settings-note-file-sync").assertIsDisplayed()
+        compose.onNodeWithTag("settings-recording-sync").assertIsDisplayed()
+        compose.onNodeWithText("笔记和文件在有网络时自动同步，不受“仅在非流量网络上传采集数据”设置影响。")
+            .assertIsDisplayed()
+        compose.onNodeWithText("录音材料保留在本机，并在有网络时上传。上传任务按创建时的服务器和账号归属继续处理。")
+            .assertIsDisplayed()
+    }
+
     private data class Entry(
         val title: String,
         val rowTag: String,
@@ -158,5 +220,6 @@ class SettingsNavigationTest {
         val backTag: String? = null,
         val contentTag: String? = null,
         val contentText: String? = null,
+        val titleTag: String? = "settings-detail-title",
     )
 }

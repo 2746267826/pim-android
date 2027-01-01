@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +14,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.pim.app.files.FilesFailure
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.FileProviderDto
@@ -28,6 +33,7 @@ class DataSourcesContentTest {
     fun connectedAccountsShowProviderAccountConnectionAndDefaultState() {
         var openWebCalls = 0
         composeTestRule.setContent {
+            var selectedPlatform by remember { mutableStateOf<String?>(null) }
             PimTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DataSourcesContent(
@@ -45,15 +51,26 @@ class DataSourcesContentTest {
                         ),
                         onRefresh = {},
                         onOpenWebAuthorization = { openWebCalls++ },
+                        selectedPlatform = selectedPlatform,
+                        onSelectPlatform = { selectedPlatform = it },
+                        onBackToPlatforms = { selectedPlatform = null },
                     )
                 }
             }
         }
 
+        composeTestRule.onNodeWithTag("data-sources-platform-microsoft").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("data-sources-platform-google").assertIsDisplayed()
+        composeTestRule.onNodeWithText("maria@example.com").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("data-sources-platform-microsoft").performClick()
+        composeTestRule.onNodeWithTag("data-sources-platform-detail").assertIsDisplayed()
         composeTestRule.onNodeWithText("Microsoft OneDrive").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：maria@example.com").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("连接状态：已连接").assertCountEquals(2)
+        composeTestRule.onAllNodesWithText("连接状态：已连接").assertCountEquals(1)
         composeTestRule.onNodeWithText("默认状态：默认来源").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Drive account").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("data-sources-platform-back").performClick()
+        composeTestRule.onNodeWithTag("data-sources-platform-google").performClick()
         composeTestRule.onNodeWithText("Google Drive").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：Drive account").assertIsDisplayed()
         composeTestRule.onNodeWithText("默认状态：非默认来源").assertIsDisplayed()

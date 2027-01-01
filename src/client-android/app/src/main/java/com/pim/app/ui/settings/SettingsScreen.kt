@@ -571,23 +571,37 @@ fun SettingsScreen(
             }
         }
 
-        if (page == SettingsPage.SyncNetwork) PimSection("网络") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("自动同步仅限非流量网络")
-                Switch(
-                    checked = state.syncOnUnmeteredOnly,
-                    onCheckedChange = viewModel::setSyncOnUnmeteredOnly
+        if (page == SettingsPage.SyncNetwork) {
+            PimSection("设备采集同步", modifier = Modifier.testTag("settings-collection-sync")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("仅在非流量网络上传采集数据")
+                    Switch(
+                        checked = state.syncOnUnmeteredOnly,
+                        onCheckedChange = viewModel::setSyncOnUnmeteredOnly,
+                        modifier = Modifier.testTag("settings-collection-unmetered-only"),
+                    )
+                }
+                Text(
+                    text = "此网络偏好只约束位置和使用情况采集上传。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = "此开关只作用于位置和使用情况采集上传。笔记与文件在有网络时自动同步，录音材料保留在本机并在有网络时上传。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            PimSection("笔记与文件", modifier = Modifier.testTag("settings-note-file-sync")) {
+                Text("笔记和文件在有网络时自动同步，不受“仅在非流量网络上传采集数据”设置影响。")
+                Text(
+                    "当前 Android 契约没有单独的笔记或文件同步开关。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            PimSection("录音材料", modifier = Modifier.testTag("settings-recording-sync")) {
+                Text("录音材料保留在本机，并在有网络时上传。上传任务按创建时的服务器和账号归属继续处理。")
+            }
         }
 
         if (page == SettingsPage.LogsDiagnostics) PimSection("日志") {
@@ -718,14 +732,22 @@ fun SettingsScreen(
             DataSourcesSettingsPage(apiAddress = state.apiAddress)
         }
 
-        if (page == SettingsPage.AiAsr || page == SettingsPage.LocalModels) {
+        if (page == SettingsPage.AiAsr) {
             PimSection("当前状态") {
+                Text("普通用户的结束后自动处理偏好和 ASR 路由尚无 Android API 契约，当前不能读取或保存。")
+                Text("管理员模型、ASR 配置、调用记录和统计 API 未纳入当前锁定契约，且本机没有可用于设置页判定角色的会话资料。")
                 Text(
-                    when (page) {
-                        SettingsPage.AiAsr -> "当前 Android 原生设置尚未接入服务器共享模型、个人处理偏好和 ASR 路由配置。"
-                        else -> "当前 Android 原生设置尚未接入本机模型、ASR 运行时和处理状态管理。"
-                    }
+                    "此页不请求或显示模型凭据。管理员功能的角色分流尚未接入。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (page == SettingsPage.LocalModels) {
+            PimSection("本机处理能力", modifier = Modifier.testTag("settings-local-processing-unavailable")) {
+                Text("当前 Android 工程没有本机 ASR 模型目录、推理运行时或模型管理 API。")
+                Text("模型安装、校验、路由与处理状态尚不可用。云端 ASR 继续使用现有笔记处理流程。")
             }
         }
 
@@ -833,7 +855,11 @@ private fun settingsEntrySummary(
 ): String = when (page) {
     SettingsPage.RuntimeStatus -> "查看服务连接、采集与同步状态"
     SettingsPage.LocationCollection -> if (state.continuousCollectionEnabled) "持续采集已开启" else "持续采集已关闭"
-    SettingsPage.SyncNetwork -> if (state.syncOnUnmeteredOnly) "采集上传仅限非流量网络" else "采集上传使用可用网络"
+    SettingsPage.SyncNetwork -> if (state.syncOnUnmeteredOnly) {
+        "采集上传仅限非流量网络。笔记与文件按原规则同步"
+    } else {
+        "采集上传使用可用网络。笔记与文件按原规则同步"
+    }
     SettingsPage.BackgroundRunning -> when (keepAliveState.readState) {
         KeepAliveSectionReadState.Loading -> "正在读取后台运行状态"
         KeepAliveSectionReadState.Failed -> "后台运行状态暂时无法读取"
@@ -850,9 +876,9 @@ private fun settingsEntrySummary(
     SettingsPage.AccountServer -> if (accountAccessState.hasCurrentSession) {
         "已登录 · " + accountAccessState.serverAddress
     } else accountAccessState.serverAddress
-    SettingsPage.AiAsr -> "当前版本尚未接入 Android 原生配置"
+    SettingsPage.AiAsr -> "个人偏好和管理员 AI API 尚无 Android 契约"
     SettingsPage.DataSources -> "查看 OneDrive 与 Google Drive 账号连接状态"
-    SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
+    SettingsPage.LocalModels -> "本机模型与推理运行时尚未接入"
     SettingsPage.Appearance -> appearance.appearanceLabel()
     SettingsPage.StorageCache -> "本机材料与播放器、缩略图、页面恢复缓存"
     SettingsPage.RecycleBin -> "笔记、文件、任务和日历的统一回收项"

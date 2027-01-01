@@ -293,19 +293,21 @@ class RecordingFileStore(
         val target = File(folder, relativePath)
         if (relativePath == "manifest.json") {
             val backup = File(target.path + ".bak")
-            if (!target.exists() && !backup.exists()) return 0L
-            verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes, atomic = true)
+            val manifestExists = target.exists()
+            val backupExists = backup.exists()
+            if (!manifestExists && !backupExists) return 0L
+            if (manifestExists) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            if (backupExists) verifyPinnedMaterial(backup, expectedSha256, expectedSizeBytes)
         } else {
             if (target.exists()) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
             val manifest = File(folder, "manifest.json")
+            val backup = File(manifest.path + ".bak")
             if (expectedManifestSha256 != null || expectedManifestSizeBytes != null) {
-                if (manifest.isFile || File(manifest.path + ".bak").isFile) {
-                    verifyPinnedMaterial(
-                        manifest,
-                        expectedManifestSha256,
-                        expectedManifestSizeBytes,
-                        atomic = true,
-                    )
+                if (manifest.exists()) {
+                    verifyPinnedMaterial(manifest, expectedManifestSha256, expectedManifestSizeBytes)
+                }
+                if (backup.exists()) {
+                    verifyPinnedMaterial(backup, expectedManifestSha256, expectedManifestSizeBytes)
                 }
             }
         }
@@ -316,14 +318,16 @@ class RecordingFileStore(
             check(file.delete()) { "Cannot delete recording material: $relativePath" }
         }
         if (relativePath == "manifest.json") {
+            val backup = File(target.path + ".bak")
+            val size = (if (target.isFile) target.length() else 0L) +
+                (if (backup.isFile) backup.length() else 0L)
             when (val manifest = readManifest(folder)) {
                 is ManifestRead.Ok -> validateSessionForMaterialCleanup(manifest.session)
                 ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
                 ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
             }
-            val size = target.length().takeIf { target.isFile } ?: 0L
             AtomicFile(target).delete()
-            check(!target.exists()) { "Cannot delete recording manifest" }
+            check(!target.exists() && !backup.exists()) { "Cannot delete recording manifest" }
             released += size
         } else {
             val parsedChunk = RecordingChunk.fromFileName(relativePath)
@@ -359,18 +363,13 @@ class RecordingFileStore(
         file: File,
         expectedSha256: String?,
         expectedSizeBytes: Long?,
-        atomic: Boolean = false,
     ) {
         if (expectedSha256 == null && expectedSizeBytes == null) return
         if (expectedSha256 == null || expectedSizeBytes == null) {
             throw RecordingMaterialIdentityMismatchException()
         }
-        val bytes = if (atomic) {
-            AtomicFile(file).readFully()
-        } else {
-            if (!file.isFile) throw RecordingMaterialIdentityMismatchException()
-            file.readBytes()
-        }
+        if (!file.isFile) throw RecordingMaterialIdentityMismatchException()
+        val bytes = file.readBytes()
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         if (bytes.size.toLong() != expectedSizeBytes || digest != expectedSha256) {

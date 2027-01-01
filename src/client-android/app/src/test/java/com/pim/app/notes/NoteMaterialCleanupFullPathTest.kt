@@ -1,7 +1,8 @@
 package com.pim.app.notes
 
-import com.pim.app.recording.RecordingPhase
 import com.pim.app.TestPimApp
+import com.pim.app.recording.RecordingMaterialIdentityMismatchException
+import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
@@ -316,6 +317,71 @@ class NoteMaterialCleanupFullPathTest {
         assertEquals(NoteMaterialCleanupStatus.Completed, chunk.status)
         assertFalse(File(temp.root, "note-material-versions/blobs/${manifest.sha256}").exists())
         assertFalse(File(temp.root, "note-material-versions/blobs/${chunk.sha256}").exists())
+    }
+
+    @Test
+    fun mismatchedRecordingManifestBackupRetainsBothCopiesAndBlocksChunkCleanup() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val manifestPath = "recordings/${fixture.session.id}/manifest.json"
+        val manifest = fixture.snapshot.files.single { it.path == manifestPath }
+        val manifestFile = File(temp.root, manifestPath)
+        val backup = File(manifestFile.path + ".bak")
+        val mainBytes = manifestFile.readBytes()
+        val wrongBackupBytes = mainBytes + byteArrayOf(' '.code.toByte())
+        backup.writeBytes(wrongBackupBytes)
+
+        assertThrows(RecordingMaterialIdentityMismatchException::class.java) {
+            fixture.recordings.deleteMaterialPath(
+                id = fixture.session.id,
+                relativePath = "manifest.json",
+                expectedChunk = null,
+                expectedSha256 = manifest.sha256,
+                expectedSizeBytes = manifest.sizeBytes,
+            )
+        }
+
+        val chunk = fixture.session.chunks.first()
+        val chunkPath = "recordings/${fixture.session.id}/${chunk.fileName}"
+        val pinnedChunk = fixture.snapshot.files.single { it.path == chunkPath }
+        assertThrows(RecordingMaterialIdentityMismatchException::class.java) {
+            fixture.recordings.deleteMaterialPath(
+                id = fixture.session.id,
+                relativePath = chunk.fileName,
+                expectedChunk = chunk,
+                expectedSha256 = pinnedChunk.sha256,
+                expectedSizeBytes = pinnedChunk.sizeBytes,
+                expectedManifestSha256 = manifest.sha256,
+                expectedManifestSizeBytes = manifest.sizeBytes,
+            )
+        }
+
+        assertArrayEquals(mainBytes, manifestFile.readBytes())
+        assertArrayEquals(wrongBackupBytes, backup.readBytes())
+        assertTrue(File(temp.root, chunkPath).isFile)
+    }
+
+    @Test
+    fun matchingRecordingManifestBackupCanFinishInterruptedCleanupAndReportsFreedBytes() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val manifestPath = "recordings/${fixture.session.id}/manifest.json"
+        val manifest = fixture.snapshot.files.single { it.path == manifestPath }
+        val manifestFile = File(temp.root, manifestPath)
+        val backup = File(manifestFile.path + ".bak")
+        val manifestBytes = manifestFile.readBytes()
+        assertTrue(manifestFile.delete())
+        backup.writeBytes(manifestBytes)
+
+        val releasedBytes = fixture.recordings.deleteMaterialPath(
+            id = fixture.session.id,
+            relativePath = "manifest.json",
+            expectedChunk = null,
+            expectedSha256 = manifest.sha256,
+            expectedSizeBytes = manifest.sizeBytes,
+        )
+
+        assertEquals(manifest.sizeBytes, releasedBytes)
+        assertFalse(manifestFile.exists())
+        assertFalse(backup.exists())
     }
 
     @Test

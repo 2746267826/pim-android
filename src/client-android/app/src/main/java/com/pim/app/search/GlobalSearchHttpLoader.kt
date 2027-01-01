@@ -33,7 +33,6 @@ internal class GlobalSearchHttpLoader(
         try {
             val response = api.search(
                 query = request.conditions.query,
-                type = null,
                 scope = request.conditions.scope.wireValue,
                 match = request.conditions.match.wireValue,
                 sort = request.conditions.sort.wireValue,

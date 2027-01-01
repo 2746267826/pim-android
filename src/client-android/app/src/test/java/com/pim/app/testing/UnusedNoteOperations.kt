@@ -8,7 +8,6 @@ import okhttp3.RequestBody
 internal interface UnusedNoteOperations : ApiService {
     override suspend fun search(
         query: String,
-        type: String?,
         scope: String?,
         match: String?,
         sort: String?,

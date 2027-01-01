@@ -381,7 +381,6 @@ class GlobalSearchHttpLoaderTest {
 
         override suspend fun search(
             query: String,
-            type: String?,
             scope: String?,
             match: String?,
             sort: String?,

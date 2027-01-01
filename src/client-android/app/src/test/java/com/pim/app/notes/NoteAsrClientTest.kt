@@ -637,6 +637,48 @@ class NoteAsrClientTest {
         assertTrue(server.retranscriptionRequests.isEmpty())
     }
 
+    @Test fun markingAndRestoringNoContentRestoresManualTranscriptAndSentenceProvenance() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(
+            server.task("Succeeded", totalSegments = 3, completedSegments = 3),
+            binding, "alice", null,
+        )
+        val sentence = NoteAsrTranscriptSentenceDto(
+            endSeconds = 2.0 / 16_000,
+            id = "sentence-before-no-content",
+            ordinal = 0,
+            sourceRequestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            startSeconds = 1.0 / 16_000,
+            text = "用户手改文字",
+            timestampEstimated = true,
+        )
+        val original = server.segment(0).copy(
+            transcript = sentence.text,
+            sentences = listOf(sentence),
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "d".repeat(64),
+        )
+        server.segmentOverrides[0] = original
+        val client = client(server)
+        client.segments(record.taskId)
+
+        val marked = client.markNoContent(record.taskId, 0)
+
+        assertTrue(marked.segments.single { it.index == 0 }.isNoContentMarked())
+        assertEquals(original.transcript, marked.segments.single { it.index == 0 }.transcript)
+
+        val restored = client.restoreNoContent(record.taskId, 0)
+        val restoredSegment = restored.segments.single { it.index == 0 }
+
+        assertFalse(restoredSegment.isNoContentMarked())
+        assertEquals(original.transcript, restoredSegment.transcript)
+        assertEquals(true, restoredSegment.transcriptManuallyModified)
+        assertEquals(original.sentences, restoredSegment.sentences)
+        assertEquals(original.transcriptResultIdentity, restoredSegment.transcriptResultIdentity)
+        assertEquals(2, server.segmentDispositionRequests.size)
+    }
+
     @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)
@@ -1205,6 +1247,7 @@ class NoteAsrClientTest {
         val retranscriptionLookups = mutableListOf<String>()
         val acceptedRetranscriptions = mutableMapOf<String, NoteAsrTaskDto>()
         val segmentDispositionRequests = mutableListOf<Triple<String, Int, NoteAsrSegmentDispositionRequest>>()
+        private val noContentPreviousSegments = mutableMapOf<Int, NoteAsrSegmentDto>()
         val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
         private val appliedTranscriptResultOperations = mutableSetOf<String>()
         val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
@@ -1442,15 +1485,20 @@ class NoteAsrClientTest {
                     revision = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
                     val previous = segmentOverrides[segmentIndex] ?: segment(segmentIndex)
                     segmentOverrides[segmentIndex] = if (method.name == "markNoteAsrSegmentNoContent") {
+                        noContentPreviousSegments[segmentIndex] = previous
                         previous.copy(
                             status = "NoContent",
                             noContentMarked = true,
                             transcript = null,
                             pendingTranscript = null,
+                            sentences = null,
                             transcriptManuallyModified = false,
+                            transcriptResultIdentity = null,
                         )
                     } else {
-                        previous.copy(status = "Succeeded", noContentMarked = false)
+                        noContentPreviousSegments.remove(segmentIndex)
+                            ?.copy(noContentMarked = false)
+                            ?: previous.copy(status = "Succeeded", noContentMarked = false)
                     }
                     NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
                 }

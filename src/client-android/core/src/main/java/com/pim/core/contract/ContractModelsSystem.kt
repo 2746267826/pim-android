@@ -12,8 +12,6 @@ data class ApiVersionResponse(
     val checkedAt: String? = null,
     val error: String? = null,
     val latestVersion: String? = null,
-    val shellAndroidVersion: String? = null,
-    val shellWindowsVersion: String? = null,
     val version: String,
     val webBuiltAt: String? = null,
     val webSha: String? = null,
@@ -45,7 +43,7 @@ data class StatusComponentDto(
 )
 
 /**
- * 契约枚举 `StatusComponentKind`（整数，取值：0, 1, 2, 3, 4, 5, 6, 7）。
+ * 契约枚举 `StatusComponentKind`（整数，取值：0, 1, 2, 3, 4, 5, 6, 7, 8）。
  * 契约没有给出成员名，臆造名字等于编造接口，因此这里保留契约类型名但按 Int 处理。
  */
 typealias StatusComponentKind = Int

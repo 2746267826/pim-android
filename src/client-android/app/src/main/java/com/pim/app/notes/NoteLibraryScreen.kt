@@ -68,7 +68,7 @@ internal fun NoteLibraryScreen(
     asrTaskCount: Int = 0, onAsr: () -> Unit = {}, onImport: () -> Unit = {},
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
-    onOpenCloudNote: (String) -> Unit = {},
+    onOpenCloudNote: (String, () -> Unit) -> Unit = { _, onFinished -> onFinished() },
     onReloadUploads: () -> Unit = {},
     onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshNotes: () -> Unit = {},
@@ -99,17 +99,11 @@ internal fun NoteLibraryScreen(
     var showTopMore by rememberSaveable { mutableStateOf(false) }
     var showUploadHistory by rememberSaveable { mutableStateOf(false) }
     var uploadHistoryNoteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var cloudBusyId by remember { mutableStateOf<String?>(null) }
     var bulkDialogOpen by rememberSaveable { mutableStateOf(false) }
-    var cloudRequestStarted by remember { mutableStateOf(false) }
     var sortByCreated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uploadHistoryRequestCount) {
         if (uploadHistoryRequestCount > 0) showUploadHistory = true
-    }
-    LaunchedEffect(busy, cloudBusyId) {
-        if (cloudBusyId == null) cloudRequestStarted = false
-        else if (busy) cloudRequestStarted = true
-        else if (cloudRequestStarted) cloudBusyId = null
     }
     LaunchedEffect(bulkDialogOpen, deviceOffline) {
         if (bulkDialogOpen && !deviceOffline && !organization.loaded && !organization.loading) {
@@ -564,9 +558,12 @@ internal fun NoteLibraryScreen(
                 cloudNotes.entries.forEach { cloud ->
                     OutlinedCard(
                         onClick = {
-                            cloudRequestStarted = false
                             cloudBusyId = cloud.summary.noteId
-                            onOpenCloudNote(cloud.summary.noteId)
+                            // Busy-state flows can conflate a quick start and finish. The request
+                            // completion callback releases this card for success and failure.
+                            onOpenCloudNote(cloud.summary.noteId) {
+                                if (cloudBusyId == cloud.summary.noteId) cloudBusyId = null
+                            }
                         },
                         enabled = !busy && cloudBusyId == null && cloud.problem == null,
                         modifier = Modifier.fillMaxWidth().testTag("cloud-note-open-${cloud.summary.noteId}"),

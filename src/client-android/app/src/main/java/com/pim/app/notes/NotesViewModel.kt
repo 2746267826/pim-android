@@ -504,8 +504,15 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch { uploads.reload() }
     }
 
-    fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
-        if (busy.value) return
+    fun openCloudNote(
+        noteId: String,
+        onFinished: () -> Unit = {},
+        onRestored: (String) -> Unit,
+    ) {
+        if (busy.value) {
+            onFinished()
+            return
+        }
         viewModelScope.launch {
             mutableBusy.value = true
             try {
@@ -530,7 +537,10 @@ class NotesViewModel @Inject constructor(
                 }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) { tell(error.message ?: "云端笔记安全校验未通过，未安装空白或损坏内容") }
-            finally { mutableBusy.value = false }
+            finally {
+                mutableBusy.value = false
+                onFinished()
+            }
         }
     }
 

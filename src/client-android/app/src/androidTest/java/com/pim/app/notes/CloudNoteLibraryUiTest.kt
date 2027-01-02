@@ -5,9 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NativeNoteProcessingSummaryDto
@@ -47,18 +44,17 @@ class CloudNoteLibraryUiTest {
         compose.onNodeWithText("导入可编辑文档包").assertExists()
     }
 
-    @RequiresDevice
     @Test fun cloudCardUnlocksAfterRestoreFinishesAndMoreActionsStartCollapsed() {
         val noteId = "00000000-0000-0000-0000-000000000001"
-        var busy by mutableStateOf(false)
         var restoreCalls = 0
+        var finishRestore: (() -> Unit)? = null
         compose.setContent {
             PimTheme {
                 NoteLibraryScreen(
                     state = NotesState(loaded = true),
                     selectedId = null,
                     recording = RecordingState(),
-                    busy = busy,
+                    busy = false,
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
@@ -66,14 +62,18 @@ class CloudNoteLibraryUiTest {
                         loaded = true,
                         entries = listOf(CloudNoteEntry(cloudNoteSummary("v1", noteId, "云端测试笔记"))),
                     ),
-                    onOpenCloudNote = { restoreCalls++; busy = true },
+                    onOpenCloudNote = { _, onFinished ->
+                        restoreCalls++
+                        finishRestore = onFinished
+                    },
                 )
             }
         }
         compose.onNodeWithTag("notes-more-toggle").assertExists()
         compose.onNodeWithTag("note-asr-open").assertDoesNotExist()
         compose.onNodeWithTag("cloud-note-open-$noteId").performClick()
-        compose.runOnIdle { busy = false }
+        compose.onNodeWithTag("cloud-note-open-$noteId").assertIsNotEnabled()
+        compose.runOnIdle { checkNotNull(finishRestore).invoke() }
         compose.waitForIdle()
         compose.onNodeWithTag("cloud-note-open-$noteId").assertIsEnabled()
         compose.runOnIdle { assert(restoreCalls == 1) }

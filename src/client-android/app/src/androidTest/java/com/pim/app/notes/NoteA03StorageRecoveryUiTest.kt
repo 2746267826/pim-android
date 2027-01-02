@@ -133,6 +133,7 @@ class NoteA03StorageRecoveryUiTest {
             cloudNotes.state.value.entries.any { it.summary.noteId == cloud.noteId }
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
 
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
@@ -178,9 +179,8 @@ class NoteA03StorageRecoveryUiTest {
         compose.waitForIdle()
 
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
         compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
-            .assertIsEnabled()
-            .assertIsDisplayed()
             .performSemanticsAction(SemanticsActions.OnClick)
         val activity = awaitEditor()
         compose.waitUntil(20_000) {
@@ -245,6 +245,7 @@ class NoteA03StorageRecoveryUiTest {
             cloudNotes.state.value.entries.any { it.summary.noteId == cloud.noteId }
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
@@ -277,6 +278,7 @@ class NoteA03StorageRecoveryUiTest {
                 !state.documents.containsKey(cloud.noteId)
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
         compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
             .performSemanticsAction(SemanticsActions.OnClick)
         val cloudActivity = awaitEditor()
@@ -673,6 +675,18 @@ class NoteA03StorageRecoveryUiTest {
             val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull()
             notes.isLoaded(id) && node != null &&
                 node.config.getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag(tag).assertIsEnabled()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
+    /** Waits until the real cloud card has finished restoring and is enabled for another open. */
+    private fun awaitCloudCardOpenable(id: String) {
+        val tag = "cloud-note-open-$id"
+        compose.waitUntil(20_000) {
+            val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull()
+            cloudNotes.state.value.entries.any { it.summary.noteId == id } &&
+                node != null && node.config.getOrNull(SemanticsProperties.Disabled) == null
         }
         compose.onNodeWithTag(tag).assertIsEnabled()
         compose.onNodeWithTag(tag).assertIsDisplayed()

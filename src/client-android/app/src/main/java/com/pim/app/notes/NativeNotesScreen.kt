@@ -59,6 +59,7 @@ internal fun NativeNotesScreen(
     readDocument: (String) -> NoteDocument?, onProblem: (String) -> Unit,
     onChange: (String, (NoteDocument) -> NoteDocument) -> Unit, onRetry: (String) -> Unit,
     photoFile: (String, String) -> File,
+    loadCloudPhotoFile: suspend (String, String, String) -> File? = { _, _, _ -> null },
     bodyPhotoLoader: PimBodyPhotoSource,
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
@@ -632,6 +633,13 @@ internal fun NativeNotesScreen(
                                             bodyPhotoLoader = bodyPhotoLoader,
                                             motion = motion,
                                             testTag = "note-photo-$blockId",
+                                            loadDeferredLocalFile = {
+                                                loadCloudPhotoFile(
+                                                    note.id,
+                                                    block.string("assetId"),
+                                                    block.string("sha256"),
+                                                )
+                                            },
                                         )
                                         "ink" -> InkCard(
                                             blockId,

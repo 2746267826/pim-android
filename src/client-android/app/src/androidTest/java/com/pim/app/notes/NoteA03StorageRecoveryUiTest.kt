@@ -120,6 +120,7 @@ class NoteA03StorageRecoveryUiTest {
             closeAllNoteActivities()
             restorePermissions()
             cleanupFiles()
+            notes.resetInMemoryStateForTest()
             restoreSession()
             runCatching { server.shutdown() }
         }
@@ -133,13 +134,19 @@ class NoteA03StorageRecoveryUiTest {
             cloudNotes.state.value.entries.any { it.summary.noteId == cloud.noteId }
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
 
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
-            waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
+            waitFor("cloud-only note indexes") {
+                File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
+                    File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
+            }
+            assertFalse(File(notesRoot, "${cloud.noteId}/note.json").exists())
+            assertFalse(File(notesRoot, "${cloud.noteId}/assets").exists())
             waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
@@ -167,34 +174,43 @@ class NoteA03StorageRecoveryUiTest {
         compose.waitUntil(20_000) {
             val state = notes.state.value
             state.loaded && state.refreshFailure == null && !state.entries.any { it.damaged } &&
-                state.documents.containsKey(cloud.noteId)
+                state.entries.any { it.id == cloud.noteId && it.cloudOnly } &&
+                !state.documents.containsKey(cloud.noteId)
         }
         compose.waitForIdle()
 
-        scrollTo("note-open-${cloud.noteId}")
-        compose.onNodeWithTag("note-open-${cloud.noteId}")
-            .assertIsEnabled()
-            .assertIsDisplayed()
-            .performClick()
+        scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
+        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
+            .performSemanticsAction(SemanticsActions.OnClick)
         val activity = awaitEditor()
-        compose.waitUntil(20_000) { activity.model.selectedId.value == cloud.noteId }
+        compose.waitUntil(20_000) {
+            activity.model.selectedId.value == cloud.noteId &&
+                activity.model.notes.state.value.documents.containsKey(cloud.noteId)
+        }
         val document = activity.model.notes.state.value.documents.getValue(cloud.noteId)
         assertEquals(cloud.title, document.title)
         assertTrue(document.blocks.any {
             it.string("kind") == "markdown" && it.string("text").contains("Web continuation")
         })
         val photo = checkNotNull(document.blocks.firstOrNull { it.string("kind") == "photo" })
-        val photoFile = activity.model.notes.photoFile(cloud.noteId, photo.string("assetId"))
+        val photoFile = checkNotNull(runBlocking {
+            activity.model.cloudNotes.loadPhotoFile(
+                cloud.noteId,
+                photo.string("assetId"),
+                photo.string("sha256"),
+            )
+        })
         assertEquals(photo.string("sha256"), sha256(photoFile.readBytes()))
+        assertFalse(activity.model.notes.photoFile(cloud.noteId, photo.string("assetId")).isFile)
         val ink = checkNotNull(document.blocks.firstOrNull { it.string("kind") == "ink" })
-        assertTrue(File(notesRoot, "${cloud.noteId}/${NoteFileStore.inkPath(ink)}").isFile)
-        assertTrue(activity.model.cloudNotes.hasReadOnlyRecordingArchive(cloud.noteId))
+        assertFalse(File(notesRoot, "${cloud.noteId}/${NoteFileStore.inkPath(ink)}").exists())
+        assertFalse(activity.model.cloudNotes.hasReadOnlyRecordingArchive(cloud.noteId))
         val recordingRoot = File(
             appContext.noBackupFilesDir,
             "cloud-recording-archives/${cloud.noteId}/recordings/77777777-7777-4777-8777-777777777777",
         )
-        assertTrue(File(recordingRoot, "manifest.json").isFile)
-        assertEquals(2, checkNotNull(recordingRoot.listFiles()).count { it.name.endsWith(".wav") })
+        assertFalse(recordingRoot.exists())
     }
 
     @Test
@@ -230,12 +246,18 @@ class NoteA03StorageRecoveryUiTest {
             cloudNotes.state.value.entries.any { it.summary.noteId == cloud.noteId }
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
-            waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
+            waitFor("cloud-only note indexes") {
+                File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
+                    File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
+            }
+            assertFalse(File(notesRoot, "${cloud.noteId}/note.json").exists())
+            assertFalse(File(notesRoot, "${cloud.noteId}/assets").exists())
             waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
@@ -251,7 +273,17 @@ class NoteA03StorageRecoveryUiTest {
         compose.onNodeWithTag("notes-refresh-retry").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
-            state.loaded && state.refreshFailure == null && state.documents.containsKey(cloud.noteId)
+            state.loaded && state.refreshFailure == null &&
+                state.entries.any { it.id == cloud.noteId && it.cloudOnly } &&
+                !state.documents.containsKey(cloud.noteId)
+        }
+        scrollTo("cloud-note-open-${cloud.noteId}")
+        awaitCloudCardOpenable(cloud.noteId)
+        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
+        val cloudActivity = awaitEditor()
+        compose.waitUntil(20_000) {
+            cloudActivity.model.selectedId.value == cloud.noteId &&
+                cloudActivity.model.notes.state.value.documents.containsKey(cloud.noteId)
         }
         val merged = notes.state.value
         assertEquals(newer, markdownText(merged.documents.getValue(A2_ID)))
@@ -420,7 +452,7 @@ class NoteA03StorageRecoveryUiTest {
             awaitLibraryCardOpenable(A2_ID)
             openLibraryCard(A2_ID)
             val editor = awaitEditor()
-            compose.waitUntil(20_000) { editor.model.selectedId.value == A2_ID }
+            waitFor("first editor to select the A2 note") { editor.model.selectedId.value == A2_ID }
 
             compose.runOnUiThread {
                 editor.model.notes.update(A2_ID) { it.withBlocks(listOf(markdownBlock(newerBody))) }
@@ -452,7 +484,7 @@ class NoteA03StorageRecoveryUiTest {
             releaseReplace.countDown()
             releaseReader.countDown()
 
-            compose.waitUntil(20_000) {
+            waitFor("A2 checkpoint failure to become visible") {
                 val state = notes.state.value
                 A2_ID in state.saveProblems || state.savedRevisions[A2_ID] != baseline
             }
@@ -475,9 +507,9 @@ class NoteA03StorageRecoveryUiTest {
             awaitLibraryCardOpenable(A2_ID)
             openLibraryCard(A2_ID)
             val retryEditor = awaitEditor()
-            compose.waitUntil(20_000) { retryEditor.model.selectedId.value == A2_ID }
+            waitFor("retry editor to select the A2 note") { retryEditor.model.selectedId.value == A2_ID }
             compose.onNodeWithText("重试本地保存").performClick()
-            compose.waitUntil(20_000) {
+            waitFor("A2 retry checkpoint to complete") {
                 val state = retryEditor.model.notes.state.value
                 state.savedRevisions[A2_ID] == state.documents.getValue(A2_ID).revision &&
                     !state.saveProblems.containsKey(A2_ID)
@@ -531,6 +563,11 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun prepareLocalFixtures() {
+        notes.resetInMemoryStateForTest()
+        assertNull(
+            "Resetting repository test state must release pending note pins",
+            NoteMaterialUseRegistry.activeNoteUseReason(),
+        )
         clearNotesRoot()
         cleanupFiles()
         runBlocking { notes.reload() }
@@ -647,6 +684,18 @@ class NoteA03StorageRecoveryUiTest {
         compose.onNodeWithTag(tag).assertIsDisplayed()
     }
 
+    /** Waits until the real cloud card has finished restoring and is enabled for another open. */
+    private fun awaitCloudCardOpenable(id: String) {
+        val tag = "cloud-note-open-$id"
+        compose.waitUntil(20_000) {
+            val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull()
+            cloudNotes.state.value.entries.any { it.summary.noteId == id } &&
+                node != null && node.config.getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag(tag).assertIsEnabled()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
     /**
      * The transient snackbar can cover the last card, so a touch click may hit the snackbar
      * instead of the card. Invoke the production card's click semantics and prove the formal
@@ -680,7 +729,7 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun awaitEditor(): NativeNotesActivity {
-        compose.waitUntil(20_000) { resumedNativeActivities().isNotEmpty() }
+        waitFor("native note editor to resume") { resumedNativeActivities().isNotEmpty() }
         return resumedNativeActivities().first().also { editor = it }
     }
 
@@ -688,7 +737,7 @@ class NoteA03StorageRecoveryUiTest {
         val activity = editor ?: return
         instrumentation.runOnMainSync { if (!activity.isFinishing) activity.finish() }
         editor = null
-        compose.waitUntil(10_000) { resumedNativeActivities().isEmpty() }
+        waitFor("native note editor to finish") { resumedNativeActivities().isEmpty() }
         awaitLibraryResumed()
         compose.waitForIdle()
     }
@@ -719,7 +768,7 @@ class NoteA03StorageRecoveryUiTest {
         // there is no live MainActivity left to wait for at that point.
         val activity = runCatching { compose.activity }.getOrNull() ?: return
         if (activity.isDestroyed) return
-        compose.waitUntil(15_000) {
+        waitFor("note library to resume") {
             activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }

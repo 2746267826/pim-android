@@ -107,7 +107,7 @@ internal fun NoteMaterialsSheet(
                 }
             }
             item {
-                Text("首次准备占用额外空间，未变材料跨版本复用；暂无自动清理或导入。导出包含原始音频和照片（可能含 EXIF），请谨慎分享。",
+                Text("首次准备占用额外空间，未变材料跨版本复用；服务器返回完整 Uploaded 或 Conflict 回执后，可在设置的“存储与缓存”中查看本机清理状态。导出包含原始音频和照片（可能含 EXIF），请谨慎分享。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onDismiss) { Text("返回编辑") }
             }

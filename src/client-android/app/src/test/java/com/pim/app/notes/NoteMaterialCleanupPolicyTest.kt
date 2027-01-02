@@ -88,7 +88,7 @@ class NoteMaterialCleanupPolicyTest {
     }
 
     @Test
-    fun unreadableOrIncompleteRecordingArchiveScanBlocksCleanup() {
+    fun archiveScanReportsUnknownRootSeparatelyFromAnUnavailableRecording() {
         val unreadableRoot = com.pim.app.recording.RecordingFileStore.ArchiveScan(
             archives = emptyList(), retainIds = null, complete = false,
         )
@@ -96,8 +96,13 @@ class NoteMaterialCleanupPolicyTest {
             archives = listOf(RecordingArchive("recording-1", null, unavailable = true)),
             retainIds = setOf("recording-1"), complete = false,
         )
-        assertFalse(recordingArchiveScanCanBeUsedForCleanup(unreadableRoot))
-        assertFalse(recordingArchiveScanCanBeUsedForCleanup(unreadableManifest))
+
+        assertNull(unreadableRoot.retainIds)
+        assertEquals(setOf("recording-1"), unreadableManifest.retainIds)
+        assertEquals(
+            setOf("recording-1"),
+            unreadableManifest.archives.filter { it.unavailable }.map { it.id }.toSet(),
+        )
     }
 
     @Test

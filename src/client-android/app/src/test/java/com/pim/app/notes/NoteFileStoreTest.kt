@@ -48,6 +48,25 @@ class NoteFileStoreTest {
         assertFalse(File(temp.root, ".insertions/$token.json").exists())
     }
 
+    @Test fun persistedMaterialDeletionRejectsTraversalBeforeTouchingTheNoteDirectory() {
+        val note = NoteDocument.create()
+        store.save(note)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            store.deletePersistedMaterial(
+                note,
+                "assets/..",
+                serverVersionId = "server-version",
+                expectedSha256 = "a".repeat(64),
+                expectedSizeBytes = 1,
+            )
+        }
+
+        assertEquals(note, store.read(note.id))
+        assertTrue(File(temp.root, note.id).isDirectory)
+        assertTrue(File(temp.root, note.id + "/note.json").isFile)
+    }
+
     @Test fun cloudRestoreValidatesMaterialsAndAtomicallyInstallsEditablePhotoAndInk() {
         val id = newNoteId()
         val photoBytes = ByteArrayOutputStream().also { output ->
@@ -84,6 +103,107 @@ class NoteFileStoreTest {
         assertArrayEquals(photoBytes, restoredStore.photoFile(id, photo.string("assetId")).readBytes())
         assertTrue(File(restoreRoot, "$id/${NoteFileStore.inkPath(ink)}").isFile)
         assertThrows(IllegalArgumentException::class.java) { restoredStore.installCloudDocument(note, materials) }
+    }
+
+    @Test fun cloudRestorePreservesOrphanedAtomicBackupInsteadOfReplacingTheNoteDirectory() {
+        val note = NoteDocument.create()
+        store.save(note)
+        store.deletePersistedMaterial(note, "note.json", serverVersionId = "server-version")
+        val backup = File(temp.root, "${note.id}/note.json.bak").apply {
+            writeText("unverified backup bytes")
+        }
+
+        assertFalse(store.isCloudOnly(note.id))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.installCloudDocument(note.withTitle("云端恢复版本").nextRevision(), emptyMap())
+        }
+        assertEquals("unverified backup bytes", backup.readText())
+    }
+
+    @Test fun cloudRestorePreservesMaterialLeftByAnEarlierPartialCleanup() {
+        val note = NoteDocument.create()
+        store.save(note)
+        store.deletePersistedMaterial(note, "note.json", serverVersionId = "server-version")
+        val remainingMaterial = File(temp.root, "${note.id}/assets/retained-after-failure.bin").apply {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(4, 8, 15, 16, 23, 42))
+        }
+
+        assertFalse(store.isCloudOnly(note.id))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.installCloudDocument(note.withTitle("云端恢复版本").nextRevision(), emptyMap())
+        }
+        assertArrayEquals(byteArrayOf(4, 8, 15, 16, 23, 42), remainingMaterial.readBytes())
+    }
+
+    @Test fun interruptedCloudRestoreRecoversThePreviousCloudOnlyIndexBeforeShowingRows() {
+        val note = NoteDocument.create()
+        store.save(note)
+        store.deletePersistedMaterial(note, "note.json", serverVersionId = "server-version")
+        val noteDirectory = File(temp.root, note.id)
+        val backup = File(temp.root, ".cloud-staging/${note.id}.previous")
+        assertTrue(backup.parentFile!!.mkdirs() || backup.parentFile!!.isDirectory)
+        assertTrue(noteDirectory.renameTo(backup))
+
+        val row = store.entries().single()
+
+        assertEquals(note.id, row.id)
+        assertTrue(row.cloudOnly)
+        assertTrue(noteDirectory.isDirectory)
+        assertFalse(backup.exists())
+    }
+
+    @Test fun pendingCloudRestoreCanBeRetriedAfterItsBackupWasRecovered() {
+        val note = NoteDocument.create()
+        store.save(note)
+        store.deletePersistedMaterial(note, "note.json", serverVersionId = "server-version")
+        val backup = File(temp.root, ".cloud-staging/${note.id}.previous")
+        assertTrue(backup.parentFile!!.mkdirs() || backup.parentFile!!.isDirectory)
+        assertTrue(File(temp.root, note.id).renameTo(backup))
+
+        val restored = note.withTitle("云端恢复版本").nextRevision()
+        val restoredDirectory = File(temp.root, note.id).apply { assertTrue(mkdirs()) }
+        restoredDirectory.resolve("note.json").writeText(restored.source.toString())
+        restoredDirectory.resolve(".cloud-restore-pending")
+            .writeText("${restored.id}:${materialDigest(restored.source.toString())}")
+
+        store.ensureCloudDocumentCanBeInstalled(note.id)
+        assertFalse(backup.exists())
+        assertTrue(restoredDirectory.resolve(".cloud-restore-pending").isFile)
+        store.installCloudDocument(restored, emptyMap(), allowDeferredAssets = true)
+
+        assertEquals(restored, store.read(note.id))
+        assertFalse(restoredDirectory.resolve(".cloud-restore-pending").exists())
+    }
+
+    @Test fun cloudOnlyIndexesRejectDifferentAtomicCopiesWithoutPromotingTheBackup() {
+        val note = NoteDocument.create()
+        val primaryIndex = "{\"version\":1}".toByteArray()
+        store.writeCloudOnlyIndex(note, newNoteId(), primaryIndex)
+        val indexFile = File(temp.root, "${note.id}/cloud-material-index.json")
+        val backup = File(indexFile.path + ".bak")
+        val backupIndex = "{\"version\":2}".toByteArray()
+        backup.writeBytes(backupIndex)
+
+        assertThrows(java.io.IOException::class.java) { store.readCloudMaterialIndex(note.id) }
+        assertArrayEquals(primaryIndex, indexFile.readBytes())
+        assertArrayEquals(backupIndex, backup.readBytes())
+    }
+
+    @Test fun cloudOnlyLocalIndexRejectsDifferentAtomicCopiesAndKeepsTheRowDamaged() {
+        val note = NoteDocument.create()
+        store.writeCloudOnlyIndex(note, newNoteId(), byteArrayOf())
+        val indexFile = File(temp.root, "${note.id}/local-index.json")
+        val primaryIndex = indexFile.readBytes()
+        val backup = File(indexFile.path + ".bak")
+        val backupIndex = primaryIndex + byteArrayOf(' '.code.toByte())
+        backup.writeBytes(backupIndex)
+
+        val row = store.entries().single()
+
+        assertTrue(row.damaged)
+        assertArrayEquals(primaryIndex, indexFile.readBytes())
+        assertArrayEquals(backupIndex, backup.readBytes())
     }
 
     @Test fun documentPackageContainsExactEditableSourceRelativePhotoAndRealInkPng() {

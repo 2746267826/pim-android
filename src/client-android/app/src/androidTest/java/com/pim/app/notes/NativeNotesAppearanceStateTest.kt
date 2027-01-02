@@ -7,7 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +26,7 @@ import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.ui.theme.PimLightColorScheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -294,7 +295,20 @@ class NativeNotesAppearanceStateTest {
                 it.withTitle("L11 手写原色").withBlocks(listOf(markdownBlock("手写材料"), inkJson))
             }
         }
-        compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[noteId] == note().revision }
+        val expectedRevision = note().revision
+        val checkpointed = runBlocking { model.notes.checkpoint(noteId) }
+        assertEquals("Checkpointed revision", expectedRevision, checkpointed.revision)
+        val saveState = model.notes.state.value
+        assertEquals(
+            "Note revision changed before its ink checkpoint was verified",
+            expectedRevision,
+            saveState.documents[noteId]?.revision,
+        )
+        assertEquals(
+            "Ink revision was not durably saved; save problem=${saveState.saveProblems[noteId]}",
+            expectedRevision,
+            saveState.savedRevisions[noteId],
+        )
 
         compose.onNodeWithTag("note-document").performScrollToIndex(2)
         compose.waitUntil(5_000) {
@@ -417,51 +431,49 @@ class NativeNotesAppearanceStateTest {
         ) { "note-document must expose its lazy reading position" }.value()
 
     private fun assertInkPaper(inkId: String, colors: List<String>) {
-        val inkPaper = compose.onNodeWithTag("ink-paper-$inkId")
-        fun capturePixels(): PixelMap = inkPaper.captureToImage().toPixelMap()
-        fun sample(pixels: PixelMap, xDp: Float, yDp: Float): Int {
-            val x = ((xDp / 320f) * pixels.width).toInt().coerceIn(0, pixels.width - 1)
-            val y = ((yDp / 240f) * pixels.height).toInt().coerceIn(0, pixels.height - 1)
-            return pixels[x, y].toArgb()
+        fun sample(pixels: androidx.compose.ui.graphics.ImageBitmap, xDp: Float, yDp: Float): Int {
+            val pixelMap = pixels.toPixelMap()
+            val x = ((xDp / 320f) * pixelMap.width).toInt().coerceIn(0, pixelMap.width - 1)
+            val y = ((yDp / 240f) * pixelMap.height).toInt().coerceIn(0, pixelMap.height - 1)
+            return pixelMap[x, y].toArgb()
         }
-        val paperPixels = capturePixels()
-        // The bottom-right corner holds the resize handle, so sample the two unobstructed
-        // corners plus the right and bottom edges outside every stroke and the handle.
-        listOf(
+        val paperSamples = listOf(
             20f to 20f,
             300f to 20f,
             20f to 220f,
             300f to 120f,
             160f to 220f,
-        ).forEach { (x, y) ->
+        )
+        val strokeSamples = colors.indices.map { index -> 160f to (40f + index * 50f) }
+        val paper = compose.onNodeWithTag("ink-paper-$inkId")
+        var matchingFrame: ImageBitmap? = null
+        compose.waitUntil(15_000) {
+            runCatching {
+                val frame = paper.captureToImage()
+                val matches = paperSamples.all { (x, y) -> sample(frame, x, y) == 0xFFFFFFFF.toInt() } &&
+                    strokeSamples.indices.all { index ->
+                        sample(frame, strokeSamples[index].first, strokeSamples[index].second) ==
+                            inkColorInt(colors[index])
+                    }
+                if (matches) matchingFrame = frame
+                matches
+            }.getOrDefault(false)
+        }
+        val frame = checkNotNull(matchingFrame)
+        // The bottom-right corner holds the resize handle, so sample the two unobstructed
+        // corners plus the right and bottom edges outside every stroke and the handle.
+        paperSamples.forEach { (x, y) ->
             assertEquals(
                 "handwritten paper at ${x}dp,${y}dp must stay #FFFFFFFF",
                 0xFFFFFFFF.toInt(),
-                sample(paperPixels, x, y),
+                sample(frame, x, y),
             )
-        }
-        var savedStrokePixels: PixelMap? = null
-        compose.waitUntil(15_000) {
-            val pixels = capturePixels()
-            val strokeSamples = colors.indices.map { index ->
-                sample(pixels, 160f, 40f + index * 50f)
-            }
-            val strokesMatch = strokeSamples.indices.all { index ->
-                strokeSamples[index] == inkColorInt(colors[index])
-            }
-            if (strokesMatch) {
-                savedStrokePixels = pixels
-            }
-            strokesMatch
-        }
-        val renderedStrokePixels = requireNotNull(savedStrokePixels) {
-            "saved stroke capture must be available after the wait succeeds"
         }
         colors.forEachIndexed { index, color ->
             assertEquals(
                 "saved stroke color $index",
                 inkColorInt(color),
-                sample(renderedStrokePixels, 160f, 40f + index * 50f),
+                sample(frame, strokeSamples[index].first, strokeSamples[index].second),
             )
         }
     }

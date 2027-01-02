@@ -1,6 +1,10 @@
 package com.pim.app.recording
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.channels.OverlappingFileLockException
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -10,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal const val ACTIVE_PLAYBACK_CACHE_LOCK_NAME = ".note-playback-active.lock"
 
 internal data class SyncedRecordingAudioAsset(
     val chunk: RecordingChunk,
@@ -38,7 +44,33 @@ internal class SyncedRecordingPlaybackSource(
     private val files = mutableMapOf<ChunkKey, CachedFile>()
     private var retained = emptySet<ChunkKey>()
     private var released = false
+    private var useChannel: FileChannel? = null
+    private var useLock: FileLock? = null
     private val lock = Any()
+
+    init {
+        val cacheParent = cacheRoot.parentFile
+            ?: throw IllegalStateException("无法准备录音临时缓存")
+        val channel = RandomAccessFile(File(cacheParent, ACTIVE_PLAYBACK_CACHE_LOCK_NAME), "rw").channel
+        val activeLock = try {
+            channel.tryLock()
+        } catch (_: OverlappingFileLockException) {
+            null
+        }
+        if (activeLock == null) {
+            channel.close()
+            throw IllegalStateException("录音临时缓存正在使用")
+        }
+        useChannel = channel
+        useLock = activeLock
+        if (!cacheRoot.isDirectory && !cacheRoot.mkdirs() && !cacheRoot.isDirectory) {
+            runCatching { activeLock.release() }
+            runCatching { channel.close() }
+            useLock = null
+            useChannel = null
+            throw IllegalStateException("无法准备录音临时缓存")
+        }
+    }
 
     override fun prepareWindow(current: RecordingChunk, next: RecordingChunk?, onCurrentReady: (File?, String?) -> Unit) {
         val currentKey = ChunkKey(current.segment, current.index)
@@ -63,6 +95,8 @@ internal class SyncedRecordingPlaybackSource(
     }
 
     override fun release() {
+        var channelToClose: FileChannel? = null
+        var lockToRelease: FileLock? = null
         synchronized(lock) {
             if (released) return
             released = true
@@ -73,8 +107,17 @@ internal class SyncedRecordingPlaybackSource(
             }
             files.clear()
             retained = emptySet()
+            lockToRelease = useLock
+            channelToClose = useChannel
+            useLock = null
+            useChannel = null
         }
-        cacheRoot.deleteRecursively()
+        try {
+            cacheRoot.deleteRecursively()
+        } finally {
+            runCatching { lockToRelease?.release() }
+            runCatching { channelToClose?.close() }
+        }
     }
 
     private fun request(key: ChunkKey, listener: ((File?, String?) -> Unit)?) {

@@ -106,9 +106,11 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onLegacyQuickNotes = legacyMigrationActions.open,
             onReloadUploads = model::retryUploadsLoad,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,
-            onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId ->
-                context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
-            } },
+            onOpenCloudNote = { id, onFinished ->
+                model.openCloudNote(id, onFinished = onFinished) { restoredId ->
+                    context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
+                }
+            },
             onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
             onRefreshNotes = model::refreshLibrary,
             noteSearch = noteSearch,

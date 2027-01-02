@@ -190,6 +190,7 @@ class NativeNotesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        model.startActiveNoteUseTracking()
         playbackMediaSession = RecordingPlaybackMediaSession(this, recordingPlayback)
         restorePreparedInkExport(savedInstanceState)
         restorePendingRecordingRequest(savedInstanceState)
@@ -365,7 +366,10 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
-                    onRetry = model.notes::retry, photoFile = model.notes::photoFile, bodyPhotoLoader = bodyPhotoLoader,
+                    onRetry = model.notes::retry,
+                    photoFile = model.notes::photoFile,
+                    loadCloudPhotoFile = model.cloudNotes::loadPhotoFile,
+                    bodyPhotoLoader = bodyPhotoLoader,
                     onRememberEditorInsertion = model::retainEditorInsertion,
                     restoreEditorInsertion = model::editorInsertion,
                     onInsertPhoto = { id, anchor, capture ->

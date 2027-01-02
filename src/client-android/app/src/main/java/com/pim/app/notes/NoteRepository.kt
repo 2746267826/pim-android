@@ -80,6 +80,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val histories = mutableMapOf<String, NoteEditHistory>()
     private val mutableState = MutableStateFlow(NotesState())
     val state = mutableState.asStateFlow()
+    private val pendingMaterialUses = mutableMapOf<String, AutoCloseable>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pending = Channel<String>(Channel.UNLIMITED)
     private val initialization = Mutex()
@@ -247,6 +248,31 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         val current = state.value
         return current.loaded && current.documents.containsKey(id) &&
             current.entries.any { it.id == id && !it.damaged }
+    }
+
+    /** Publishes one validated cloud readback for this process without saving its body to disk. */
+    @Synchronized
+    fun attachCloudReadback(note: NoteDocument) {
+        note.validate()
+        val current = state.value
+        val row = current.entries.singleOrNull { it.id == note.id }
+            ?: throw IllegalStateException("云端笔记索引未就绪，不能发布正文")
+        check(!row.damaged && store.isCloudOnly(note.id)) { "本机笔记索引无法安全确认，正文保持隔离" }
+        val history = NoteEditHistory.initialOrNull(note)
+        if (history != null) histories[note.id] = history else histories.remove(note.id)
+        mutableState.value = current.copy(
+            entries = replaceNoteEntry(current.entries, NoteEntry(note.id, note.title)),
+            documents = current.documents + (note.id to note),
+            savedRevisions = current.savedRevisions - note.id,
+            editHistory = current.editHistory + (note.id to (history?.availability() ?: NoteHistoryAvailability())),
+            historyUnavailable = if (history == null) {
+                current.historyUnavailable + (note.id to NoteHistoryUnavailableReason.SnapshotTooLarge)
+            } else {
+                current.historyUnavailable - note.id
+            },
+            errors = current.errors - note.id,
+            saveProblems = current.saveProblems - note.id,
+        )
     }
 
     /**
@@ -474,6 +500,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      */
     internal fun resetInMemoryStateForTest() {
         synchronized(this@NoteRepository) {
+            pendingMaterialUses.values.toList().forEach { use ->
+                runCatching { use.close() }
+            }
+            pendingMaterialUses.clear()
+            while (pending.tryReceive().isSuccess) Unit
             histories.clear()
             firstReadFailures = 0
             refreshFailures = 0
@@ -554,13 +585,14 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         publish(next)
     }
 
-    fun retry(id: String) { pending.trySend(id) }
+    fun retry(id: String) { enqueueCheckpoint(id) }
     fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)
     fun readInsertion(token: String) = store.readInsertion(token)
     fun removeInsertion(token: String) = store.removeInsertion(token)
 
     suspend fun checkpoint(id: String): NoteDocument = withContext(Dispatchers.IO) {
+        retainCheckpointMaterialUse(id)
         checkpointGateForTest?.invoke(id)
         writes.withLock {
             // Capture the note and its journal under the same repository lock. A history
@@ -601,6 +633,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     errors = if (stillCurrent) current.errors - id else current.errors,
                     saveProblems = if (stillCurrent) current.saveProblems - id else current.saveProblems,
                 )
+                if (stillCurrent) pendingMaterialUses.remove(id)?.close()
             }
             note
         }
@@ -615,12 +648,22 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {
-        open().use { store.exportDocument(note, it) }
+        val use = NoteMaterialUseRegistry.pinNote(note.id)
+        try {
+            open().use { store.exportDocument(note, it) }
+        } finally {
+            use.close()
+        }
     }
 
     suspend fun exportInkPng(note: NoteDocument, blockId: String, open: () -> OutputStream) =
         withContext(Dispatchers.IO) {
-            open().use { store.exportInkPng(note, blockId, it) }
+            val use = NoteMaterialUseRegistry.pinNote(note.id)
+            try {
+                open().use { store.exportInkPng(note, blockId, it) }
+            } finally {
+                use.close()
+            }
         }
 
     /**
@@ -773,7 +816,17 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             errors = old.errors - note.id,
             saveProblems = old.saveProblems - note.id,
         )
-        pending.trySend(note.id)
+        enqueueCheckpoint(note.id)
+    }
+
+    private fun enqueueCheckpoint(id: String) {
+        retainCheckpointMaterialUse(id)
+        pending.trySend(id)
+    }
+
+    @Synchronized
+    private fun retainCheckpointMaterialUse(id: String) {
+        pendingMaterialUses.getOrPut(id) { NoteMaterialUseRegistry.pinNote(id) }
     }
 
     private fun NoteEditHistory.availability() = NoteHistoryAvailability(

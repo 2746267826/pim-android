@@ -85,12 +85,15 @@ internal object MixedMaterialFixture {
         photo.writeBytes(photoBytes)
         notes.save(note)
 
-        val session = recording()
+        val requestedSession = recording()
         val recordingFolder = File(root, "recordings/$RECORDING_ID")
         check(recordingFolder.mkdirs())
-        recordingFolder.resolve(session.chunks[0].fileName).writeBytes(wav(firstSamples))
-        recordingFolder.resolve(session.chunks[1].fileName).writeBytes(wav(secondSamples))
-        recordings.save(session)
+        recordingFolder.resolve(requestedSession.chunks[0].fileName).writeBytes(wav(firstSamples))
+        recordingFolder.resolve(requestedSession.chunks[1].fileName).writeBytes(wav(secondSamples))
+        recordings.save(requestedSession)
+        val session = checkNotNull(
+            recordings.archives(recover = false).single { it.id == requestedSession.id }.session,
+        )
 
         val input = NoteMaterialInput(VERSION_ID, MATERIAL_CREATED_AT, note.source, listOf(session))
         val inputFile = File(root, "note-material-versions/$VERSION_ID/input.json")

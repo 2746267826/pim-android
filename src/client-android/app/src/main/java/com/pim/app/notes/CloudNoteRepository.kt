@@ -1,7 +1,6 @@
 package com.pim.app.notes
 
 import android.content.Context
-
 import com.pim.app.recording.RecordingSession
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.NativeNoteDirectoryItemDto
@@ -10,19 +9,17 @@ import com.pim.core.contract.NoteMaterialVersionDto
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
-import com.pim.core.settings.ServerSessionCommitResult
 import com.pim.core.settings.ServerSettingsStore
-
+import com.pim.core.settings.ServerSessionCommitResult
 import dagger.hilt.android.qualifiers.ApplicationContext
-
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.time.OffsetDateTime
-
 import javax.inject.Inject
 import javax.inject.Singleton
-
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +44,40 @@ data class CloudNotesState(
 )
 
 data class CloudNoteTarget(val binding: BoundUploadSession, val generation: Long)
+
+internal fun isCloudRecordingChunkPath(path: String): Boolean =
+    path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.(?:ogg|opus|wav)"))
+
+@Serializable
+private data class DeferredCloudPhotoIndex(
+    val noteId: String,
+    val versionId: String,
+    val serverIdentity: String,
+    val ownerId: String,
+    val files: List<DeferredCloudPhoto>,
+)
+
+@Serializable
+internal data class DeferredCloudPhoto(
+    val assetId: String,
+    val path: String,
+    val fileIndex: Int,
+    val sha256: String,
+    val sizeBytes: Long,
+)
+
+internal fun selectDeferredCloudPhoto(
+    files: List<DeferredCloudPhoto>,
+    assetId: String,
+    expectedSha256: String,
+): DeferredCloudPhoto? = files.singleOrNull {
+    it.assetId == assetId && it.sha256 == expectedSha256
+}
+
+private data class RestoredCloudNote(
+    val note: NoteDocument,
+    val deferredPhotos: DeferredCloudPhotoIndex,
+)
 
 @Singleton
 class CloudNoteRepository @Inject constructor(
@@ -139,11 +170,12 @@ class CloudNoteRepository @Inject constructor(
             val target = target() ?: throw IOException("请登录后打开云端笔记")
             val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
-            restoreCurrentVersion(noteId, entry.summary.currentVersionId, entry.summary.lastModifiedAt, target)
+            val summary = entry.summary
+            restoreCurrentVersion(noteId, summary.currentVersionId, summary.lastModifiedAt, target)
         }
     }
 
-    /** Restores a directory item against the version observed by its server-backed listing. */
+    /** Opens a directory row using the server version captured by that row. */
     suspend fun restoreDirectoryItem(item: NativeNoteDirectoryItemDto): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target() ?: throw IOException("请登录后打开云端笔记")
@@ -157,6 +189,10 @@ class CloudNoteRepository @Inject constructor(
         lastModifiedAt: String?,
         target: CloudNoteTarget,
     ): NoteDocument {
+        store.ensureCloudDocumentCanBeInstalled(noteId)
+        val bindingStore = searchBindings ?: throw IOException("无法保存云端笔记归属，未安装本机副本")
+        bindingStore.ensureCanBind(noteId, target.binding)
+        ensureCloudIndexBelongsToTarget(noteId, target)
         checkCurrent(target)
         val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
         val current = requireData(response.code, response.data, response.message)
@@ -165,26 +201,81 @@ class CloudNoteRepository @Inject constructor(
         }
         val restored = restoreVersion(current, target, lastModifiedAt)
         checkCurrent(target)
-        if (restored.third.isNotEmpty()) {
-            require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-        }
-        if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
-        store.installCloudDocument(restored.first, restored.second)
-        // The note body alone cannot prove its owner; bind the restored revision so offline
-        // search and pending-edit overlays can fail closed after an identity switch.
-        runCatching {
-            searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
-        }
-        return restored.first
+        store.ensureCloudDocumentCanBeInstalled(restored.note.id)
+        bindingStore.ensureCanBind(restored.note.id, target.binding)
+        checkCurrent(target)
+        bindingStore.bind(restored.note.id, target.binding)
+        store.writeCloudOnlyIndex(
+            restored.note,
+            serverVersionId = current.upload.versionId,
+            cloudMaterialIndex = NoteJson.encodeToString(restored.deferredPhotos).toByteArray(Charsets.UTF_8),
+        )
+        return restored.note
     }
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
+
+    suspend fun loadPhotoFile(noteId: String, assetId: String, expectedSha256: String): File? = withContext(Dispatchers.IO) {
+        require(validMaterialDigest(expectedSha256)) { "笔记照片缺少有效的固定材料身份" }
+        val cloudTarget = target() ?: throw IOException("请登录后读取云端照片")
+        val indexBytes = store.readCloudMaterialIndex(noteId) ?: return@withContext null
+        val index = NoteJson.decodeFromString<DeferredCloudPhotoIndex>(indexBytes)
+        validateDeferredPhotoIndex(index, noteId)
+        check(index.serverIdentity == cloudTarget.binding.serverIdentity && index.ownerId == cloudTarget.binding.ownerId) {
+            "账号或服务器已切换，云端照片保持隔离"
+        }
+        val file = selectDeferredCloudPhoto(index.files, assetId, expectedSha256)
+            ?: throw IOException("云端照片索引与当前笔记块的 SHA-256 不一致")
+        require(file.fileIndex >= 0 && file.sizeBytes in 0..MAX_FILE_BYTES && validMaterialDigest(file.sha256))
+        check(index.noteId == noteId) { "云端照片索引与笔记不匹配" }
+        val bindingDirectory = sha256(cloudTarget.binding.serverIdentity + "|" + cloudTarget.binding.ownerId)
+        val cacheDirectory = File(context.cacheDir, "cloud-note-materials/$bindingDirectory")
+        val cached = File(cacheDirectory, file.sha256 + ".bin")
+        if (cached.isFile && cached.length() == file.sizeBytes && cached.inputStream().use(::sha256) == file.sha256) {
+            return@withContext cached
+        }
+        cached.delete()
+        val response = clients.noteUploadApiService(cloudTarget.binding)
+            .downloadNoteMaterialFile(index.versionId, file.fileIndex)
+        checkCurrent(cloudTarget)
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw IOException("云端照片下载失败 (${response.code()})")
+        }
+        val bytes = (response.body() ?: throw IOException("云端照片内容为空")).use { body ->
+            require(body.contentLength() == -1L || body.contentLength() == file.sizeBytes) { "云端照片大小与清单不匹配" }
+            body.byteStream().use { stream ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(32 * 1024)
+                var countTotal = 0L
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    countTotal += count
+                    require(countTotal <= file.sizeBytes && countTotal <= MAX_FILE_BYTES) { "云端照片大小超出清单" }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        }
+        require(bytes.size.toLong() == file.sizeBytes && sha256(bytes) == file.sha256) { "云端照片哈希或大小校验失败" }
+        check(target() == cloudTarget) { "账号或服务器已切换，已取消云端照片读取" }
+        check(cacheDirectory.isDirectory || cacheDirectory.mkdirs()) { "无法创建云端照片缓存" }
+        val staging = File.createTempFile("cloud-photo-", ".tmp", cacheDirectory)
+        try {
+            staging.writeBytes(bytes)
+            check(staging.renameTo(cached)) { "无法保存云端照片缓存" }
+        } finally {
+            if (staging.exists()) staging.delete()
+        }
+        cached
+    }
 
     private suspend fun restoreVersion(
         version: NoteMaterialVersionDto,
         target: CloudNoteTarget,
         lastModifiedAt: String?,
-    ): Triple<NoteDocument, Map<String, ByteArray>, Map<String, ByteArray>> {
+    ): RestoredCloudNote {
         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = false }
         val input = json.parseToJsonElement(version.inputJson).jsonObject
         require(input.keys.containsAll(setOf("note", "recordings"))) { "云端笔记缺少正文或材料清单" }
@@ -213,6 +304,11 @@ class CloudNoteRepository @Inject constructor(
             "ink" -> NoteFileStore.inkPath(block)
             else -> null
         } }.toSet()
+        val expectedPhotoHashes = note.blocks.filter { it.string("kind") == "photo" }.associate { block ->
+            NoteFileStore.photoPath(block) to block.string("sha256").also { hash ->
+                require(validMaterialDigest(hash)) { "云端笔记照片缺少固定 SHA-256" }
+            }
+        }
         require(descriptors.any { it.path == "note.json" } && descriptors.any { it.path == "document.md" })
         require(descriptors.all { file ->
             safeMaterialPath(file.path) && when (file.kind) {
@@ -221,99 +317,119 @@ class CloudNoteRepository @Inject constructor(
                 NoteMaterialKind.Photo -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.InkPreview -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.RecordingManifest -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/manifest\\.json"))
-                NoteMaterialKind.AudioChunk -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.(?:wav|opus)"))
+                NoteMaterialKind.AudioChunk -> isCloudRecordingChunkPath(file.path)
             }
         }) { "云端材料类型与路径不一致" }
         require(descriptors.filter { it.kind in setOf(NoteMaterialKind.Photo, NoteMaterialKind.InkPreview) }
             .map { it.path }.toSet() == expectedPaths)
-        val localFiles = linkedMapOf<String, ByteArray>()
-        val recordings = linkedMapOf<String, ByteArray>()
-        val api = clients.noteUploadApiService(target.binding)
-        for ((index, descriptor) in descriptors.withIndex()) {
-            require(safeMaterialPath(descriptor.path)) { "云端材料路径非法" }
-            val body = api.downloadNoteMaterialFile(version.upload.versionId, uploadFiles[index].index)
-            checkCurrent(target)
-            if (!body.isSuccessful) throw IOException("云端材料下载失败 (${body.code()})")
-            val bytes = body.body()?.byteStream()?.use { stream ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(32 * 1024)
-                var size = 0L
-                while (true) {
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    size += count
-                    require(size <= descriptor.sizeBytes && size <= MAX_FILE_BYTES) { "云端文件大小超出清单" }
-                    output.write(buffer, 0, count)
-                }
-                output.toByteArray()
-            } ?: throw IOException("云端文件内容为空")
-            require(bytes.size.toLong() == descriptor.sizeBytes && sha256(bytes) == descriptor.sha256) { "云端材料哈希或大小校验失败" }
-            when {
-                descriptor.path == "note.json" -> require(NoteDocument.decode(bytes.toString(Charsets.UTF_8)).source == note.source)
-                descriptor.path.startsWith("recordings/") -> recordings[descriptor.path] = bytes
-                descriptor.path in expectedPaths -> localFiles[descriptor.path] = bytes
-                descriptor.path == "document.md" -> Unit
-                else -> throw IllegalArgumentException("云端材料路径与笔记正文不匹配")
-            }
+        require(descriptors.filter { it.kind == NoteMaterialKind.Photo }
+            .associate { it.path to it.sha256 } == expectedPhotoHashes) {
+            "云端照片清单与笔记块的 SHA-256 不一致"
         }
-        require(localFiles.keys == expectedPaths) { "云端照片或笔迹材料不完整" }
+        val documentIndex = descriptors.indexOfFirst { it.path == "note.json" }
+        val documentDescriptor = descriptors[documentIndex]
+        val documentResponse = clients.noteUploadApiService(target.binding)
+            .downloadNoteMaterialFile(version.upload.versionId, uploadFiles[documentIndex].index)
+        checkCurrent(target)
+        if (!documentResponse.isSuccessful) throw IOException("云端笔记正文下载失败 (${documentResponse.code()})")
+        val documentBody = documentResponse.body() ?: throw IOException("云端笔记正文为空")
+        val documentBytes = documentBody.byteStream().use { stream -> readBounded(stream, documentDescriptor.sizeBytes) }
+        require(documentBytes.size.toLong() == documentDescriptor.sizeBytes &&
+            sha256(documentBytes) == documentDescriptor.sha256 &&
+            NoteDocument.decode(documentBytes.toString(Charsets.UTF_8)).source == note.source) {
+            "云端笔记正文哈希、大小或内容校验失败"
+        }
         require(sha256(version.inputJson) == manifest.inputSha256)
-        validateRecordings(json, input.getValue("recordings") as JsonArray, note.id, descriptors, recordings)
+        validateRecordingDescriptors(json, input.getValue("recordings") as JsonArray, note.id, descriptors)
         val packagedAt = (input["createdAtMillis"] as? JsonPrimitive)?.longOrNull
-        return Triple(note.toLocalCloudDocument(lastModifiedAt, packagedAt), localFiles, recordings)
+        val deferredPhotos = DeferredCloudPhotoIndex(
+            noteId = note.id,
+            versionId = version.upload.versionId,
+            serverIdentity = target.binding.serverIdentity,
+            ownerId = target.binding.ownerId,
+            files = descriptors.mapIndexedNotNull { index, file ->
+                if (file.kind != NoteMaterialKind.Photo) null else DeferredCloudPhoto(
+                    assetId = file.path.removePrefix("assets/").substringBefore('.'),
+                    path = file.path,
+                    fileIndex = uploadFiles[index].index,
+                    sha256 = file.sha256,
+                    sizeBytes = file.sizeBytes,
+                )
+            },
+        )
+        return RestoredCloudNote(note.toLocalCloudDocument(lastModifiedAt, packagedAt), deferredPhotos)
     }
 
-    private fun validateRecordings(json: kotlinx.serialization.json.Json, elements: JsonArray, noteId: String,
-        files: List<NoteMaterialFile>, downloaded: Map<String, ByteArray>) {
+    private fun validateRecordingDescriptors(
+        json: kotlinx.serialization.json.Json,
+        elements: JsonArray,
+        noteId: String,
+        files: List<NoteMaterialFile>,
+    ) {
         val sessions = json.decodeFromJsonElement<List<RecordingSession>>(elements)
         val expected = mutableSetOf<String>()
-        sessions.forEach { session ->
+        sessions.forEachIndexed { index, session ->
             require(session.noteId == noteId && session.schemaVersion == 1 && !session.active &&
                 session.problem != com.pim.app.recording.RecordingProblem.Damaged &&
                 session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null && session.chunks.isNotEmpty())
             val manifestPath = "recordings/${session.id}/manifest.json"
             expected += manifestPath
-            val manifestBytes = downloaded[manifestPath]
             val manifestFile = files.singleOrNull { it.path == manifestPath && it.kind == NoteMaterialKind.RecordingManifest }
-            require(manifestBytes != null && manifestFile != null && sha256(manifestBytes) == manifestFile.sha256 &&
-                json.decodeFromString<RecordingSession>(manifestBytes.toString(Charsets.UTF_8)) == session) {
+            // The recording object in inputJson is the frozen representation that the upload
+            // described. Re-encoding a decoded session can add fields introduced by a newer app
+            // version and would change the historical manifest hash.
+            val manifestBytes = elements[index].toString().toByteArray(Charsets.UTF_8)
+            require(manifestFile != null && manifestBytes.size.toLong() == manifestFile.sizeBytes &&
+                sha256(manifestBytes) == manifestFile.sha256) {
                 "云端录音清单与录音不匹配"
             }
             require(!session.active && session.chunks.isNotEmpty() && session.chunks.all { chunk ->
                 val path = "recordings/${session.id}/${chunk.fileName}"
                 expected += path
                 val descriptor = files.singleOrNull { it.path == path && it.kind == NoteMaterialKind.AudioChunk }
-                val bytes = downloaded[path]
-                descriptor != null && bytes != null && bytes.size.toLong() == descriptor.sizeBytes && sha256(bytes) == descriptor.sha256 &&
-                    runCatching {
-                        val extension = if (chunk.format == com.pim.app.recording.RecordingFormat.Opus) ".opus" else ".wav"
-                        val temp = File.createTempFile("cloud-audio", extension, context.cacheDir)
-                        try { temp.writeBytes(bytes); com.pim.app.recording.validateRecordingAudio(temp, chunk) }
-                        finally { temp.delete() }
-                        true
-                    }.getOrDefault(false)
+                descriptor != null && descriptor.sizeBytes in 0..MAX_FILE_BYTES &&
+                    descriptor.recordingId == session.id && descriptor.segment == chunk.segment &&
+                    descriptor.chunkIndex == chunk.index && descriptor.samples == chunk.samples
             }) { "录音材料不完整或损坏，原件未发布" }
         }
-        require(downloaded.keys == expected && files.filter { it.path.startsWith("recordings/") }.map { it.path }.toSet() == expected) {
+        require(files.filter { it.path.startsWith("recordings/") }.map { it.path }.toSet() == expected) {
             "云端录音清单不完整"
         }
     }
 
-    private fun installRecordingArchive(noteId: String, files: Map<String, ByteArray>) {
-        val target = File(archiveRoot, noteId)
-        require(!target.exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-        val staging = File(archiveRoot, ".$noteId-${System.nanoTime()}")
-        check(staging.mkdirs())
-        try {
-            files.forEach { (path, bytes) ->
-                require(safeMaterialPath(path) && path.startsWith("recordings/"))
-                val output = File(staging, path)
-                check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
-                output.writeBytes(bytes)
-            }
-            check(target.parentFile!!.isDirectory || target.parentFile!!.mkdirs())
-            check(staging.renameTo(target))
-        } finally { if (staging.exists()) staging.deleteRecursively() }
+    private fun validateDeferredPhotoIndex(index: DeferredCloudPhotoIndex, noteId: String) {
+        require(index.noteId == noteId && validNoteId(index.versionId) &&
+            index.serverIdentity.isNotBlank() && index.serverIdentity.length <= 2_048 && validNoteId(index.ownerId) &&
+            index.files.map { it.path }.distinct().size == index.files.size &&
+            index.files.map { it.assetId }.distinct().size == index.files.size &&
+            index.files.all { validNoteId(it.assetId) && it.path.startsWith("assets/${it.assetId}.") &&
+                safeMaterialPath(it.path) &&
+                it.fileIndex >= 0 && it.sizeBytes in 0..MAX_FILE_BYTES && validMaterialDigest(it.sha256) }) {
+            "云端照片索引身份无效"
+        }
+    }
+
+    private fun ensureCloudIndexBelongsToTarget(noteId: String, target: CloudNoteTarget) {
+        val stored = store.readCloudMaterialIndex(noteId) ?: return
+        val index = NoteJson.decodeFromString<DeferredCloudPhotoIndex>(stored)
+        validateDeferredPhotoIndex(index, noteId)
+        check(index.serverIdentity == target.binding.serverIdentity && index.ownerId == target.binding.ownerId) {
+            "本机云端索引属于其他账号或服务器，未替换原件"
+        }
+    }
+
+    private fun readBounded(stream: java.io.InputStream, expectedSize: Long): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(32 * 1024)
+        var size = 0L
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            size += count
+            require(size <= expectedSize && size <= MAX_FILE_BYTES) { "云端文件大小超出清单" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun checkCurrent(expected: CloudNoteTarget) {
@@ -330,6 +446,16 @@ class CloudNoteRepository @Inject constructor(
 
     private fun sha256(value: String) = sha256(value.toByteArray(Charsets.UTF_8))
     private fun sha256(value: ByteArray) = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+    private fun sha256(stream: java.io.InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(32 * 1024)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     companion object {
         private const val PAGE_SIZE = 50

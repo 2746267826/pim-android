@@ -21,6 +21,7 @@ class NoteMaterialStore(
 
     /** Test-only deletion seam. Production leaves it null so each material remains independently retryable. */
     internal var deleteMaterialBlockedForTest: ((NoteMaterialFile) -> Unit)? = null
+    internal var deleteBlobBlockedForTest: ((String) -> Unit)? = null
 
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
@@ -130,6 +131,9 @@ class NoteMaterialStore(
     internal fun currentNoteMaterialMatches(input: NoteMaterialInput): Boolean =
         notes.localMaterialBelongsTo(input.document)
 
+    internal fun cleanupPinnedFiles(input: NoteMaterialInput): List<NoteMaterialFile> =
+        synchronized(diskLock) { manifest(input).files }
+
     /** Returns every pinned hash outside [versionId]. An unreadable version fails closed. */
     fun referencedBlobHashes(versionId: String): Set<String> = synchronized(diskLock) {
         folders().filter { it.name != versionId }.flatMap { folder ->
@@ -149,18 +153,58 @@ class NoteMaterialStore(
     }
 
     /** Deletes only durable version metadata. The note index and server binding live elsewhere. */
-    fun deleteVersionMetadata(id: String) = synchronized(diskLock) {
+    fun deleteVersionMetadata(id: String, noteId: String, serverVersionId: String? = null): Long = synchronized(diskLock) {
         val folder = directory(id)
-        if (!folder.exists()) return@synchronized
-        require(folder.isDirectory) { "Material version is not a directory" }
-        check(folder.deleteRecursively()) { "Cannot delete material version metadata" }
+        require(validNoteId(noteId))
+        val attributes = fileAttributesIfPresent(folder)
+        var input: NoteMaterialInput? = null
+        if (attributes != null) {
+            require(attributes.isDirectory) { "Material version is not a directory" }
+            input = read(id)
+            require(input.document.id == noteId) { "Material version note identity changed" }
+        }
+        var releasedBytes = 0L
+        var metadataBytesBefore = 0L
+        try {
+            input?.let { materialInput ->
+                serverVersionId?.let { confirmedServerVersionId ->
+                    releasedBytes += notes.deleteEditHistoryAfterCompletedUpload(
+                        materialInput.document,
+                        confirmedServerVersionId,
+                    )
+                }
+            }
+            if (attributes != null) {
+                metadataBytesBefore = directoryBytes(folder)
+                check(folder.deleteRecursively()) { "Cannot delete material version metadata" }
+                check(fileAttributesIfPresent(folder) == null) { "Cannot confirm material version metadata deletion" }
+                releasedBytes += metadataBytesBefore
+            }
+            releasedBytes
+        } catch (error: Exception) {
+            val deletionFailure = error as? NoteMaterialDeletionException
+            val remainingMetadataBytes = if (attributes != null) {
+                runCatching { directoryBytes(folder) }.getOrDefault(metadataBytesBefore)
+            } else {
+                0L
+            }
+            val metadataBytesReleased = (metadataBytesBefore - remainingMetadataBytes).coerceAtLeast(0L)
+            val cause = deletionFailure?.cause as? Exception ?: error
+            throw NoteMaterialDeletionException(
+                cause,
+                releasedBytes + (deletionFailure?.releasedBytes ?: 0L) + metadataBytesReleased,
+            )
+        }
     }
 
     fun deleteBlob(hash: String): Long = synchronized(diskLock) {
         val file = blobs.file(hash)
-        if (!file.exists()) return@synchronized 0L
-        val size = file.length()
+        val attributes = fileAttributesIfPresent(file) ?: return@synchronized 0L
+        if (!attributes.isRegularFile) throw NoteMaterialIdentityMismatchException()
+        val size = attributes.size()
+        deleteBlobBlockedForTest?.invoke(hash)
         check(file.delete()) { "Cannot delete pinned material blob" }
+        check(fileAttributesIfPresent(file) == null) { "Cannot confirm pinned material blob deletion" }
         size
     }
 
@@ -183,33 +227,111 @@ class NoteMaterialStore(
         file: NoteMaterialFile,
         serverVersionId: String?,
     ): Long = synchronized(diskLock) {
-        if (file.sha256 in referencedBlobHashes(versionId)) {
+        val committed = manifest(input)
+        val pinnedFile = committed.files.singleOrNull { it.path == file.path }
+            ?: throw NoteMaterialIdentityMismatchException()
+        if (pinnedFile.sha256 != file.sha256 || pinnedFile.sizeBytes != file.sizeBytes) {
+            throw NoteMaterialIdentityMismatchException()
+        }
+        val blob = blobs.file(pinnedFile.sha256)
+        val blobAttributes = fileAttributesIfPresent(blob)
+        if (blobAttributes != null) {
+            if (!blobAttributes.isRegularFile) throw NoteMaterialIdentityMismatchException()
+            blobs.verify(pinnedFile)
+        }
+        // A retry may find both copies gone after interruption between deletion and ledger update.
+        // The source store still verifies any copy that remains before removing it.
+        if (pinnedFile.sha256 in referencedBlobHashes(versionId)) {
             throw IllegalStateException("共享材料仍被其他本机版本引用")
         }
-        deleteMaterialBlockedForTest?.invoke(file)
-        var released = when {
-            file.path == "note.json" || file.path == "document.md" || file.path.startsWith("assets/") ->
-                notes.deletePersistedMaterial(input.document, file.path, serverVersionId)
-            file.path.startsWith("recordings/") -> {
-                val parts = file.path.split('/')
-                require(parts.size == 3 && validNoteId(parts[1])) { "Invalid recording material path" }
-                val session = input.recordings.singleOrNull { it.id == parts[1] }
-                    ?: throw IllegalArgumentException("Recording material is not in the frozen version")
-                val chunk = if (parts[2] == "manifest.json") {
-                    null
-                } else {
-                    session.chunks.singleOrNull { it.fileName == parts[2] }
-                        ?: throw IllegalArgumentException("Recording chunk is not in the frozen version")
-                }
-                recordings.deleteMaterialPath(parts[1], parts[2], chunk)
+        val recordingParts = if (pinnedFile.path.startsWith("recordings/")) {
+            pinnedFile.path.split('/').also {
+                require(it.size == 3 && validNoteId(it[1])) { "Invalid recording material path" }
             }
-            else -> throw IllegalArgumentException("Unsupported local material path: " + file.path)
+        } else {
+            null
         }
-        val blob = blobs.file(file.sha256)
-        if (blob.isFile) {
-            released += deleteBlob(file.sha256)
+        val sourceFiles = when {
+            pinnedFile.path == "note.json" || pinnedFile.path == "document.md" || pinnedFile.path.startsWith("assets/") ->
+                notes.filesForMaterialCleanup(input.document.id, pinnedFile.path)
+            recordingParts != null -> recordings.filesForMaterialCleanup(recordingParts[1], recordingParts[2])
+            else -> throw IllegalArgumentException("Unsupported local material path: " + pinnedFile.path)
         }
-        released
+        val recordingSession = recordingParts?.let { parts ->
+            input.recordings.singleOrNull { it.id == parts[1] }
+                ?: throw IllegalArgumentException("Recording material is not in the frozen version")
+        }
+        val recordingChunk = recordingParts?.let { parts ->
+            if (parts[2] == "manifest.json") null else recordingSession?.chunks?.singleOrNull {
+                it.fileName == parts[2]
+            } ?: throw IllegalArgumentException("Recording chunk is not in the frozen version")
+        }
+        val pinnedRecordingManifest = recordingParts?.let { parts ->
+            committed.files.singleOrNull { it.path == "recordings/" + parts[1] + "/manifest.json" }
+                ?: throw NoteMaterialIdentityMismatchException()
+        }
+        val sourceBytesBefore = existingMaterialBytes(sourceFiles)
+        val blobBytesBefore = existingMaterialBytes(listOf(blob))
+        try {
+            deleteMaterialBlockedForTest?.invoke(pinnedFile)
+            var released = if (recordingParts == null) {
+                notes.deletePersistedMaterial(
+                    input.document, pinnedFile.path, serverVersionId, pinnedFile.sha256, pinnedFile.sizeBytes,
+                )
+            } else {
+                try {
+                    recordings.deleteMaterialPath(
+                        recordingParts[1],
+                        recordingParts[2],
+                        recordingChunk,
+                        expectedSha256 = pinnedFile.sha256,
+                        expectedSizeBytes = pinnedFile.sizeBytes,
+                        expectedManifestSha256 = pinnedRecordingManifest?.sha256,
+                        expectedManifestSizeBytes = pinnedRecordingManifest?.sizeBytes,
+                    )
+                } catch (_: RecordingMaterialIdentityMismatchException) {
+                    throw NoteMaterialIdentityMismatchException()
+                }
+            }
+            if (fileAttributesIfPresent(blob) != null) {
+                released += deleteBlob(pinnedFile.sha256)
+            }
+            released
+        } catch (error: Exception) {
+            val releasedBytes = runCatching {
+                val sourceBytesAfter = existingMaterialBytes(sourceFiles)
+                val blobBytesAfter = existingMaterialBytes(listOf(blob))
+                (sourceBytesBefore - sourceBytesAfter).coerceAtLeast(0L) +
+                    (blobBytesBefore - blobBytesAfter).coerceAtLeast(0L)
+            }.getOrDefault(0L)
+            throw NoteMaterialDeletionException(error, releasedBytes)
+        }
+    }
+
+    private fun existingMaterialBytes(files: List<File>): Long = files.fold(0L) { total, file ->
+        val attributes = fileAttributesIfPresent(file) ?: return@fold total
+        if (!attributes.isRegularFile) throw NoteMaterialIdentityMismatchException()
+        Math.addExact(total, attributes.size())
+    }
+
+    private fun directoryBytes(directory: File): Long = directory.walkTopDown().fold(0L) { total, file ->
+        val attributes = fileAttributesIfPresent(file)
+            ?: throw IllegalStateException("Material metadata changed during cleanup")
+        when {
+            attributes.isRegularFile -> Math.addExact(total, attributes.size())
+            attributes.isDirectory -> total
+            else -> throw NoteMaterialIdentityMismatchException()
+        }
+    }
+
+    private fun fileAttributesIfPresent(file: File): java.nio.file.attribute.BasicFileAttributes? = try {
+        java.nio.file.Files.readAttributes(
+            file.toPath(),
+            java.nio.file.attribute.BasicFileAttributes::class.java,
+            java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        )
+    } catch (_: java.nio.file.NoSuchFileException) {
+        null
     }
 
     fun export(id: String, output: OutputStream, checkActive: () -> Unit = {}) = synchronized(diskLock) {

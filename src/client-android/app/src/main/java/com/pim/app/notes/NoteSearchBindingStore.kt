@@ -6,6 +6,10 @@ import com.pim.core.network.BoundUploadSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.Serializable
@@ -43,30 +47,42 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
 
     /** Distinguishes "never bound" from "a marker exists but cannot be trusted". */
     fun hasMarker(noteId: String): Boolean = synchronized(lock) {
-        validNoteId(noteId) && path(noteId).exists()
+        if (!validNoteId(noteId)) return@synchronized false
+        val file = path(noteId)
+        existsDefinitely(file) || existsDefinitely(File(file.path + ".bak"))
     }
 
     fun readRecord(noteId: String): LocalNoteBinding? = synchronized(lock) {
         if (!validNoteId(noteId)) return@synchronized null
-        val file = path(noteId)
-        if (!file.isFile) return@synchronized null
-        runCatching {
-            val record = NoteJson.decodeFromString<LocalNoteBindingRecord>(
-                AtomicFile(file).readFully().toString(Charsets.UTF_8),
-            )
-            require(record.schemaVersion == 1 && record.noteId == noteId)
-            require(record.syncedRevision == null || record.syncedRevision >= 0)
-            LocalNoteBinding(
-                binding = BoundUploadSession(record.serverIdentity, record.ownerId),
-                syncedRevision = record.syncedRevision,
-            )
-        }.getOrNull()
+        if (!hasMarker(noteId)) return@synchronized null
+        val copies = listOf(path(noteId), File(path(noteId).path + ".bak"))
+            .filter(::existsDefinitely)
+        val records = copies.map { file -> readRecordCopy(file, noteId) ?: return@synchronized null }
+        val bindings = records.map { it.serverIdentity to it.ownerId }.distinct()
+        if (bindings.size != 1) return@synchronized null
+        LocalNoteBinding(
+            binding = BoundUploadSession(bindings.single().first, bindings.single().second),
+            syncedRevision = records.mapNotNull { it.syncedRevision }.maxOrNull(),
+        )
     }
 
     fun read(noteId: String): BoundUploadSession? = readRecord(noteId)?.binding
 
     internal fun allows(noteId: String, owner: BoundUploadSession): Boolean = synchronized(lock) {
         !hasMarker(noteId) || read(noteId) == owner
+    }
+
+    internal fun ensureCanBind(noteId: String, binding: BoundUploadSession) = synchronized(lock) {
+        require(validNoteId(noteId)) { "Invalid note identity" }
+        val markerExists = hasMarker(noteId)
+        val existing = readRecord(noteId)
+        if (existing != null && existing.binding != binding) {
+            throw IOException("本机同编号笔记已绑定到其他账号或服务器，未替换")
+        }
+        if (markerExists && existing == null) {
+            throw IOException("本机搜索绑定记录损坏，未覆盖；请先导出或处理该本机副本")
+        }
+        Unit
     }
 
     fun noteIds(): Set<String> = synchronized(lock) {
@@ -81,6 +97,7 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
     fun bind(noteId: String, binding: BoundUploadSession, syncedRevision: Long? = null) = synchronized(lock) {
         require(validNoteId(noteId)) { "Invalid note identity" }
         require(syncedRevision == null || syncedRevision >= 0) { "Invalid synced revision" }
+        ensureCanBind(noteId, binding)
         val file = path(noteId)
         val existing = readRecord(noteId)
         if (existing != null) {
@@ -92,7 +109,7 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
             write(noteId, binding, nextRevision)
             return@synchronized
         }
-        if (file.exists()) {
+        if (hasMarker(noteId)) {
             throw IOException("本机搜索绑定记录损坏，未覆盖；请先导出或处理该本机副本")
         }
         write(noteId, binding, syncedRevision)
@@ -130,8 +147,27 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
         return File(root, "$noteId.json")
     }
 
+    private fun readRecordCopy(file: File, expectedNoteId: String): LocalNoteBindingRecord? = runCatching {
+        val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        require(attributes.isRegularFile && attributes.size() <= MAX_BINDING_BYTES)
+        val record = NoteJson.decodeFromString<LocalNoteBindingRecord>(file.readText(Charsets.UTF_8))
+        require(record.schemaVersion == 1 && record.noteId == expectedNoteId)
+        require(record.serverIdentity.isNotBlank() && record.serverIdentity.length <= 2_048)
+        require(validNoteId(record.ownerId))
+        require(record.syncedRevision == null || record.syncedRevision >= 0)
+        record
+    }.getOrNull()
+
+    private fun existsDefinitely(file: File): Boolean = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        true
+    } catch (_: NoSuchFileException) {
+        false
+    }
+
     private companion object {
         val lock = Any()
+        const val MAX_BINDING_BYTES = 64 * 1024L
 
         fun maxRevision(left: Long?, right: Long?): Long? = when {
             left == null -> right

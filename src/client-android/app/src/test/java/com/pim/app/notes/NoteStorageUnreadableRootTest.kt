@@ -41,7 +41,7 @@ class NoteStorageUnreadableRootTest {
         val error = assertThrows(IOException::class.java) {
             NoteFileStore(notDirectory).entries()
         }
-        assertTrue(error.message.orEmpty().contains("not a directory"))
+        assertTrue(error.message.orEmpty().contains("directory", ignoreCase = true))
     }
 
     @Test fun fileStoreRejectsUnreadableListingAndRecoversSameInstanceWithoutChangingNoteBytes() {

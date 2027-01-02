@@ -5,10 +5,19 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+internal class RecordingMaterialIdentityMismatchException : IOException(
+    "材料身份与已固定版本不一致，原件保留",
+)
 
 class RecordingFileStore(
     private val root: File,
@@ -240,6 +249,7 @@ class RecordingFileStore(
                 is ManifestRead.Ok -> read.session
                 ManifestRead.Corrupt -> throw IOException("Cannot read Opus recovery manifest")
                 ManifestRead.Unreadable -> throw IOException("Opus recovery manifest is not currently readable")
+                ManifestRead.Missing -> throw IOException("Opus recovery manifest is missing")
             }
             if (current.chunks.any { it.fileName == chunk.fileName }) {
                 save(current.copy(chunks = current.chunks.filterNot { it.fileName == chunk.fileName }))
@@ -269,10 +279,33 @@ class RecordingFileStore(
     fun deleteMaterialPath(id: String, relativePath: String): Long =
         deleteMaterialPath(id, relativePath, expectedChunk = null)
 
+    internal fun filesForMaterialCleanup(id: String, relativePath: String): List<File> {
+        require(validId(id))
+        require(relativePath == "manifest.json" ||
+            relativePath.matches(Regex("""s[0-9]{4,}-c[0-9]{6,}\.(?:wav|opus)"""))) {
+            "Invalid recording material path"
+        }
+        val target = File(directory(id), relativePath)
+        return if (relativePath == "manifest.json") {
+            listOf(target, File(target.path + ".bak"))
+        } else {
+            listOf(
+                target,
+                File(target.path + ".checkpoint.json"),
+                File(target.path + ".pcm.pad"),
+                File(target.path + ".partial"),
+            )
+        }
+    }
+
     internal fun deleteMaterialPath(
         id: String,
         relativePath: String,
         expectedChunk: RecordingChunk?,
+        expectedSha256: String? = null,
+        expectedSizeBytes: Long? = null,
+        expectedManifestSha256: String? = null,
+        expectedManifestSizeBytes: Long? = null,
     ): Long {
         require(validId(id))
         require(relativePath == "manifest.json" ||
@@ -280,23 +313,60 @@ class RecordingFileStore(
             "Invalid recording material path"
         }
         val folder = directory(id)
-        if (!folder.isDirectory) return 0L
+        val folderAttributes = attributesIfPresent(folder) ?: return 0L
+        if (!folderAttributes.isDirectory) throw RecordingMaterialIdentityMismatchException()
         val target = File(folder, relativePath)
+        if (relativePath == "manifest.json") {
+            val backup = File(target.path + ".bak")
+            val manifestExists = existsDefinitely(target)
+            val backupExists = existsDefinitely(backup)
+            if (!manifestExists && !backupExists) return 0L
+            if ((manifestExists && attributesIfPresent(target)?.isRegularFile != true) ||
+                (backupExists && attributesIfPresent(backup)?.isRegularFile != true)
+            ) throw RecordingMaterialIdentityMismatchException()
+            if (manifestExists) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            if (backupExists) verifyPinnedMaterial(backup, expectedSha256, expectedSizeBytes)
+        } else {
+            if (existsDefinitely(target)) {
+                if (attributesIfPresent(target)?.isRegularFile != true) throw RecordingMaterialIdentityMismatchException()
+                verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            }
+            val manifest = File(folder, "manifest.json")
+            val backup = File(manifest.path + ".bak")
+            if (expectedManifestSha256 != null || expectedManifestSizeBytes != null) {
+                if (existsDefinitely(manifest)) {
+                    verifyPinnedMaterial(manifest, expectedManifestSha256, expectedManifestSizeBytes)
+                }
+                if (existsDefinitely(backup)) {
+                    verifyPinnedMaterial(backup, expectedManifestSha256, expectedManifestSizeBytes)
+                }
+            }
+        }
         var released = 0L
         fun remove(file: File) {
-            if (!file.isFile) return
-            released += file.length()
+            if (!existsDefinitely(file)) return
+            val attributes = attributesIfPresent(file)
+            if (attributes?.isRegularFile != true) throw RecordingMaterialIdentityMismatchException()
+            released = Math.addExact(released, attributes.size())
             check(file.delete()) { "Cannot delete recording material: $relativePath" }
+            check(!existsDefinitely(file)) { "Cannot confirm recording material deletion: $relativePath" }
         }
         if (relativePath == "manifest.json") {
+            val backup = File(target.path + ".bak")
+            val size = (if (existsDefinitely(target)) target.length() else 0L) +
+                (if (existsDefinitely(backup)) backup.length() else 0L)
             when (val manifest = readManifest(folder)) {
-                is ManifestRead.Ok -> validateSessionForMaterialCleanup(manifest.session)
+                is ManifestRead.Ok -> validateSessionForMaterialCleanup(
+                    manifest.session,
+                    allowMissingSealedChunks =
+                        expectedManifestSha256 != null && expectedManifestSizeBytes != null,
+                )
                 ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
                 ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
+                ManifestRead.Missing -> throw IOException("Recording manifest is missing")
             }
-            val size = target.length().takeIf { target.isFile } ?: 0L
             AtomicFile(target).delete()
-            check(!target.exists()) { "Cannot delete recording manifest" }
+            check(!existsDefinitely(target) && !existsDefinitely(backup)) { "Cannot confirm recording manifest deletion" }
             released += size
         } else {
             val parsedChunk = RecordingChunk.fromFileName(relativePath)
@@ -306,6 +376,7 @@ class RecordingFileStore(
                     is ManifestRead.Ok -> manifest.session
                     ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
                     ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
+                    ManifestRead.Missing -> throw IOException("Recording manifest is missing")
                 }
                 session.chunks.singleOrNull { it.fileName == relativePath }
                     ?: throw IOException("Opus chunk is not present in the recording manifest")
@@ -317,15 +388,66 @@ class RecordingFileStore(
                 if (hasUnresolvedOpusRecovery(id)) {
                     throw IOException("Unsealed Opus checkpoint or recovery PCM must be retained")
                 }
-                validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
+                if (target.isFile) validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
+            } else {
+                val unexpectedSidecar = listOf(
+                    File(target.path + ".checkpoint.json"),
+                    File(target.path + ".pcm.pad"),
+                    File(target.path + ".partial"),
+                ).firstOrNull(::existsDefinitely)
+                if (unexpectedSidecar != null) {
+                    throw IOException("Unexpected recording recovery sidecar must be retained: ${unexpectedSidecar.name}")
+                }
             }
             remove(target)
-            remove(File(target.path + ".checkpoint.json"))
-            remove(File(target.path + ".pcm.pad"))
-            remove(File(target.path + ".partial"))
+            if (chunk.format == RecordingFormat.Opus) {
+                remove(File(target.path + ".checkpoint.json"))
+                remove(File(target.path + ".pcm.pad"))
+                remove(File(target.path + ".partial"))
+            }
         }
-        if (folder.listFiles().orEmpty().isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
+        val remaining = folder.listFiles() ?: throw IOException("Cannot inspect recording directory after material cleanup")
+        if (remaining.isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
         return released
+    }
+
+    private fun existsDefinitely(file: File): Boolean = attributesIfPresent(file) != null
+
+    private fun attributesIfPresent(file: File): BasicFileAttributes? = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    private fun verifyPinnedMaterial(
+        file: File,
+        expectedSha256: String?,
+        expectedSizeBytes: Long?,
+    ) {
+        if (expectedSha256 == null && expectedSizeBytes == null) return
+        if (expectedSha256 == null || expectedSizeBytes == null) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
+        val attributes = attributesIfPresent(file)
+        if (attributes == null || !attributes.isRegularFile || attributes.size() != expectedSizeBytes) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        var size = 0L
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                size = Math.addExact(size, count.toLong())
+                if (size > expectedSizeBytes) throw RecordingMaterialIdentityMismatchException()
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        if (size != expectedSizeBytes || actual != expectedSha256) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
     }
 
     /**
@@ -384,6 +506,18 @@ class RecordingFileStore(
                     retainIds += folder.name
                     archives += readArchive(manifest.session, recover, signals)
                 }
+                ManifestRead.Missing -> {
+                    // A confirmed absence can be the crash window after receipt-authorized
+                    // manifest deletion. Cleanup may recover from its frozen pinned session.
+                    retainIds += folder.name
+                    archives += RecordingArchive(
+                        folder.name,
+                        null,
+                        damaged = false,
+                        unavailable = true,
+                        manifestMissing = true,
+                    )
+                }
                 ManifestRead.Unreadable -> {
                     // A transient I/O failure says nothing about whether the archive (or its end
                     // signal) is still valid, so keep both for the next scan.
@@ -427,6 +561,7 @@ class RecordingFileStore(
 
     private sealed interface ManifestRead {
         data class Ok(val session: RecordingSession) : ManifestRead
+        data object Missing : ManifestRead
         data object Corrupt : ManifestRead
         data object Unreadable : ManifestRead
     }
@@ -452,7 +587,7 @@ class RecordingFileStore(
         ) {
             ManifestRead.Unreadable
         } else {
-            ManifestRead.Corrupt
+            ManifestRead.Missing
         }
     } catch (_: IOException) {
         ManifestRead.Unreadable
@@ -529,8 +664,15 @@ class RecordingFileStore(
         RecordingArchive(session.id, null, damaged = false, unavailable = true)
     }
 
-    /** Checks sealed material and C12 sidecars without mutating or recovering them. */
-    internal fun validateSessionForMaterialCleanup(session: RecordingSession) {
+    /**
+     * Checks sealed material and C12 sidecars without mutating or recovering them. A retry with
+     * a complete pinned receipt may find an already deleted sealed chunk, so its manifest can be
+     * removed after every remaining chunk and recovery sidecar has been checked.
+     */
+    internal fun validateSessionForMaterialCleanup(
+        session: RecordingSession,
+        allowMissingSealedChunks: Boolean = false,
+    ) {
         require(session.materializable) { "Recording is not sealed for material cleanup" }
         require(session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null) {
             "Pending Opus recovery PCM must be retained"
@@ -559,6 +701,7 @@ class RecordingFileStore(
         }
         session.chunks.filter { it.format == RecordingFormat.Opus }.forEach { chunk ->
             val audio = audioFile(session.id, chunk)
+            if (!audio.isFile && allowMissingSealedChunks) return@forEach
             require(audio.isFile) { "Sealed Opus recording is missing" }
             val checkpoint = C12OggCheckpointJournal(opusCheckpointFile(session.id, chunk)).read()
             require(checkpoint.fileName == chunk.fileName && checkpoint.byteCount == audio.length()) {

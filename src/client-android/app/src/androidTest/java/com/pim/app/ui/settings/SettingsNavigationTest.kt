@@ -149,6 +149,7 @@ class SettingsNavigationTest {
                 detailTag = "settings-detail-storage-cache",
                 backTag = "storage-cache-back",
                 contentTag = "storage-auto-cleanup",
+                contentText = "只有服务器返回 Uploaded 或 Conflict 后才会删除本机材料",
             ),
             Entry(
                 title = "回收站",

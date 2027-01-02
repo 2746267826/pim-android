@@ -1,6 +1,7 @@
 package com.pim.app.recording
 
 import com.pim.app.TestPimApp
+import com.pim.app.notes.materialDigest
 import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
@@ -146,6 +147,39 @@ class C12OpusOggTest {
 
         assertFalse(audio.exists())
         assertFalse(checkpoint.exists())
+    }
+
+    @Test fun receiptPinnedManifestCleanupCanFinishAfterAnOpusChunkWasRemoved() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { FakeEncoder() },
+        )
+        engine.append(shortArrayOf(1, 2, 3), 3)
+        engine.finish()
+
+        val session = engine.session
+        val chunk = session.chunks.single()
+        val manifestFile = File(folder.root, "${session.id}/manifest.json")
+        val manifestBytes = manifestFile.readBytes()
+        val manifestSha256 = manifestBytes.inputStream().use { materialDigest(it) }
+        store.deleteMaterialPath(session.id, chunk.fileName)
+
+        val releasedManifestBytes = store.deleteMaterialPath(
+            id = session.id,
+            relativePath = "manifest.json",
+            expectedChunk = null,
+            expectedSha256 = manifestSha256,
+            expectedSizeBytes = manifestBytes.size.toLong(),
+            expectedManifestSha256 = manifestSha256,
+            expectedManifestSizeBytes = manifestBytes.size.toLong(),
+        )
+
+        assertEquals(manifestBytes.size.toLong(), releasedManifestBytes)
+        assertFalse(manifestFile.exists())
+        assertFalse(store.audioFile(session.id, chunk).exists())
+        assertFalse(store.opusCheckpointFile(session.id, chunk).exists())
     }
 
     @Test fun unsealedOpusCheckpointAndPartialAreRetainedByMaterialCleanup() {

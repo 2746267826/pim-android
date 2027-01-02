@@ -193,8 +193,8 @@ internal class NoteEditHistoryStore(private val root: File) {
         val copies = listOf(target, backup).mapNotNull { file ->
             val attributes = attributesIfPresent(file) ?: return@mapNotNull null
             if (!attributes.isRegularFile) throw IOException("Edit history is not a regular file")
-            if (attributes.size() > NoteEditHistory.MAX_ENCODED_BYTES) {
-                throw IOException("Edit history exceeds the bounded read budget")
+            require(attributes.size() <= NoteEditHistory.MAX_ENCODED_BYTES) {
+                "Edit history exceeds the bounded read budget"
             }
             val bytes = file.inputStream().use { input ->
                 val output = ByteArrayOutputStream()
@@ -204,8 +204,8 @@ internal class NoteEditHistoryStore(private val root: File) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    if (total > NoteEditHistory.MAX_ENCODED_BYTES) {
-                        throw IOException("Edit history exceeds the bounded read budget")
+                    require(total <= NoteEditHistory.MAX_ENCODED_BYTES) {
+                        "Edit history exceeds the bounded read budget"
                     }
                     output.write(buffer, 0, count)
                 }

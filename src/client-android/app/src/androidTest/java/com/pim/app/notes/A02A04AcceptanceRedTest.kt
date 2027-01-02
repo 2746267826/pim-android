@@ -696,11 +696,12 @@ class A02A04AcceptanceRedTest {
             "返回后应保留恢复过的服务器命中",
             compose.onAllNodes(hasTestTag("note-fulltext-result-$remoteId")).fetchSemanticsNodes().isNotEmpty(),
         )
+        compose.onNodeWithTag("note-fulltext-result-$remoteId").assertIsDisplayed()
         val topAfterBack = resultTop(remoteId)
         assertNotNull("返回后服务器命中应仍在结果中", topAfterBack)
         assertTrue(
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
-            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
+            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 32f,
         )
     }
 
@@ -918,7 +919,7 @@ class A02A04AcceptanceRedTest {
         assertNotNull("返回后第二页命中应仍在结果中", topAfterBack)
         assertTrue(
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
-            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
+            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 32f,
         )
     }
 

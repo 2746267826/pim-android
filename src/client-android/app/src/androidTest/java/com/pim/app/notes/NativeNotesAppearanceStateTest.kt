@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -445,19 +446,20 @@ class NativeNotesAppearanceStateTest {
         )
         val strokeSamples = colors.indices.map { index -> 160f to (40f + index * 50f) }
         val paper = compose.onNodeWithTag("ink-paper-$inkId")
+        var matchingFrame: ImageBitmap? = null
         compose.waitUntil(15_000) {
             runCatching {
-                // Capture a fresh frame on every poll. A PixelMap captured before a theme
-                // redraw is immutable, so waiting on it can never observe the new canvas.
                 val frame = paper.captureToImage()
-                paperSamples.all { (x, y) -> sample(frame, x, y) == 0xFFFFFFFF.toInt() } &&
+                val matches = paperSamples.all { (x, y) -> sample(frame, x, y) == 0xFFFFFFFF.toInt() } &&
                     strokeSamples.indices.all { index ->
                         sample(frame, strokeSamples[index].first, strokeSamples[index].second) ==
                             inkColorInt(colors[index])
                     }
+                if (matches) matchingFrame = frame
+                matches
             }.getOrDefault(false)
         }
-        val frame = paper.captureToImage()
+        val frame = checkNotNull(matchingFrame)
         // The bottom-right corner holds the resize handle, so sample the two unobstructed
         // corners plus the right and bottom edges outside every stroke and the handle.
         paperSamples.forEach { (x, y) ->

@@ -1120,6 +1120,9 @@ class NoteMaterialCleanupFullPathTest {
         val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
         val backup = File(noteFile.path + ".bak")
         backup.writeBytes(noteFile.readBytes())
+        val expectedReleasedBytes = expectedNoteRecordReleasedBytes(
+            temp.root, fixture.note.id, job.versionId, note.sha256, noteFile.length() + backup.length(),
+        )
 
         val run = NoteMaterialCleanupCoordinator(
             jobs, fixture.materials, NoteMaterialCleanupStore.at(temp.root),
@@ -1128,7 +1131,7 @@ class NoteMaterialCleanupFullPathTest {
         val deleted = run.records.single { it.path == "note.json" }
 
         assertEquals(NoteMaterialCleanupStatus.Completed, deleted.status)
-        assertEquals(note.sizeBytes * 2, deleted.releasedBytes)
+        assertEquals(expectedReleasedBytes, deleted.releasedBytes)
         assertFalse(noteFile.exists())
         assertFalse(backup.exists())
     }
@@ -1165,6 +1168,9 @@ class NoteMaterialCleanupFullPathTest {
         val backup = File(noteFile.path + ".bak")
         backup.writeBytes(noteFile.readBytes())
         assertTrue(noteFile.delete())
+        val expectedReleasedBytes = expectedNoteRecordReleasedBytes(
+            temp.root, fixture.note.id, job.versionId, noteDescriptor.sha256, backup.length(),
+        )
 
         val run = NoteMaterialCleanupCoordinator(
             jobs, fixture.materials, NoteMaterialCleanupStore.at(temp.root),
@@ -1173,7 +1179,7 @@ class NoteMaterialCleanupFullPathTest {
         val manifestRecord = run.records.single { it.path == "note.json" }
 
         assertEquals(NoteMaterialCleanupStatus.Completed, manifestRecord.status)
-        assertEquals(noteDescriptor.sizeBytes, manifestRecord.releasedBytes)
+        assertEquals(expectedReleasedBytes, manifestRecord.releasedBytes)
         assertFalse(noteFile.exists())
         assertFalse(backup.exists())
         assertTrue(File(temp.root, "notes/${fixture.note.id}/local-index.json").isFile)
@@ -1275,12 +1281,12 @@ class NoteMaterialCleanupFullPathTest {
             ).result.get()
             repository.setAutoCleanupEnabled(true)
 
-            val staleState = workManager.getWorkInfoById(staleDelayedWork.id).get().state
+            val staleState = workManager.getWorkInfoById(staleDelayedWork.id).get()?.state
             val scheduled = workManager.getWorkInfosForUniqueWork(uniqueWorkName).get()
-            assertEquals(WorkInfo.State.CANCELLED, staleState)
+            assertTrue(staleState == null || staleState == WorkInfo.State.CANCELLED)
             assertTrue(
-                "Re-enabling cleanup must enqueue new immediate work after cancelling stale delayed work",
-                scheduled.any { it.id != staleDelayedWork.id },
+                "Re-enabling cleanup must leave a replacement work item after cancelling stale delayed work",
+                scheduled.any { it.id != staleDelayedWork.id && it.state != WorkInfo.State.CANCELLED },
             )
         } finally {
             repository.setAutoCleanupEnabled(false)
@@ -1447,6 +1453,25 @@ class NoteMaterialCleanupFullPathTest {
         assertEquals(fixture.note, fixture.notes.read(fixture.note.id))
         assertTrue(fixture.notes.photoFile(fixture.note.id, MixedMaterialFixture.PHOTO_ASSET_ID).isFile)
     }
+
+    private fun expectedNoteRecordReleasedBytes(
+        root: File,
+        noteId: String,
+        versionId: String,
+        noteSha256: String,
+        noteCopiesBytes: Long,
+    ): Long {
+        val blobBytes = File(root, "note-material-versions/blobs/$noteSha256").length()
+        val versionMetadataBytes = fileTreeBytes(File(root, "note-material-versions/$versionId"))
+        val editHistoryBytes = listOf(
+            File(root, "notes/.edit-history/$noteId.json"),
+            File(root, "notes/.edit-history/$noteId.json.bak"),
+        ).sumOf { if (it.isFile) it.length() else 0L }
+        return noteCopiesBytes + blobBytes + versionMetadataBytes + editHistoryBytes
+    }
+
+    private fun fileTreeBytes(directory: File): Long =
+        if (!directory.exists()) 0L else directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     private fun completedJob(store: NoteUploadStore, snapshot: NoteUploadSnapshot): NoteUploadJob {
         val created = store.create(

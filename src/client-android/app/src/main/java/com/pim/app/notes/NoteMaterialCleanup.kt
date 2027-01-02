@@ -324,7 +324,21 @@ class NoteMaterialCleanupCoordinator(
         }.toSet()
         val protectedHashes = materials.referencedBlobHashes(versionId)
 
-        if (!materials.currentNoteMaterialMatches(input)) {
+        val currentNoteMatches = try {
+            materials.currentNoteMaterialMatches(input)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            val reason = (error as? NoteMaterialIdentityMismatchException)?.message
+                ?: "本机笔记当前版本无法安全读取，原件保留，可重试"
+            val updated = protectPendingRecords(
+                records = records,
+                status = NoteMaterialCleanupStatus.Failed,
+                reason = reason,
+                error = cleanupRetryReason(error),
+            )
+            return NoteMaterialCleanupRun(updated, retryable = true)
+        }
+        if (!currentNoteMatches) {
             val updated = protectPendingRecords(
                 records = records,
                 status = NoteMaterialCleanupStatus.Failed,

@@ -368,14 +368,17 @@ class CloudNoteRepository @Inject constructor(
     ) {
         val sessions = json.decodeFromJsonElement<List<RecordingSession>>(elements)
         val expected = mutableSetOf<String>()
-        sessions.forEach { session ->
+        sessions.forEachIndexed { index, session ->
             require(session.noteId == noteId && session.schemaVersion == 1 && !session.active &&
                 session.problem != com.pim.app.recording.RecordingProblem.Damaged &&
                 session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null && session.chunks.isNotEmpty())
             val manifestPath = "recordings/${session.id}/manifest.json"
             expected += manifestPath
             val manifestFile = files.singleOrNull { it.path == manifestPath && it.kind == NoteMaterialKind.RecordingManifest }
-            val manifestBytes = NoteJson.encodeToString(session).toByteArray(Charsets.UTF_8)
+            // The recording object in inputJson is the frozen representation that the upload
+            // described. Re-encoding a decoded session can add fields introduced by a newer app
+            // version and would change the historical manifest hash.
+            val manifestBytes = elements[index].toString().toByteArray(Charsets.UTF_8)
             require(manifestFile != null && manifestBytes.size.toLong() == manifestFile.sizeBytes &&
                 sha256(manifestBytes) == manifestFile.sha256) {
                 "云端录音清单与录音不匹配"

@@ -139,7 +139,12 @@ class NoteA03StorageRecoveryUiTest {
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
-            waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
+            waitFor("cloud-only note indexes") {
+                File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
+                    File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
+            }
+            assertFalse(File(notesRoot, "${cloud.noteId}/note.json").exists())
+            assertFalse(File(notesRoot, "${cloud.noteId}/assets").exists())
             waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
@@ -241,7 +246,12 @@ class NoteA03StorageRecoveryUiTest {
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
-            waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
+            waitFor("cloud-only note indexes") {
+                File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
+                    File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
+            }
+            assertFalse(File(notesRoot, "${cloud.noteId}/note.json").exists())
+            assertFalse(File(notesRoot, "${cloud.noteId}/assets").exists())
             waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
@@ -426,7 +436,7 @@ class NoteA03StorageRecoveryUiTest {
             awaitLibraryCardOpenable(A2_ID)
             openLibraryCard(A2_ID)
             val editor = awaitEditor()
-            compose.waitUntil(20_000) { editor.model.selectedId.value == A2_ID }
+            waitFor("first editor to select the A2 note") { editor.model.selectedId.value == A2_ID }
 
             compose.runOnUiThread {
                 editor.model.notes.update(A2_ID) { it.withBlocks(listOf(markdownBlock(newerBody))) }
@@ -458,7 +468,7 @@ class NoteA03StorageRecoveryUiTest {
             releaseReplace.countDown()
             releaseReader.countDown()
 
-            compose.waitUntil(20_000) {
+            waitFor("A2 checkpoint failure to become visible") {
                 val state = notes.state.value
                 A2_ID in state.saveProblems || state.savedRevisions[A2_ID] != baseline
             }
@@ -481,9 +491,9 @@ class NoteA03StorageRecoveryUiTest {
             awaitLibraryCardOpenable(A2_ID)
             openLibraryCard(A2_ID)
             val retryEditor = awaitEditor()
-            compose.waitUntil(20_000) { retryEditor.model.selectedId.value == A2_ID }
+            waitFor("retry editor to select the A2 note") { retryEditor.model.selectedId.value == A2_ID }
             compose.onNodeWithText("重试本地保存").performClick()
-            compose.waitUntil(20_000) {
+            waitFor("A2 retry checkpoint to complete") {
                 val state = retryEditor.model.notes.state.value
                 state.savedRevisions[A2_ID] == state.documents.getValue(A2_ID).revision &&
                     !state.saveProblems.containsKey(A2_ID)
@@ -686,7 +696,7 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun awaitEditor(): NativeNotesActivity {
-        compose.waitUntil(20_000) { resumedNativeActivities().isNotEmpty() }
+        waitFor("native note editor to resume") { resumedNativeActivities().isNotEmpty() }
         return resumedNativeActivities().first().also { editor = it }
     }
 
@@ -694,7 +704,7 @@ class NoteA03StorageRecoveryUiTest {
         val activity = editor ?: return
         instrumentation.runOnMainSync { if (!activity.isFinishing) activity.finish() }
         editor = null
-        compose.waitUntil(10_000) { resumedNativeActivities().isEmpty() }
+        waitFor("native note editor to finish") { resumedNativeActivities().isEmpty() }
         awaitLibraryResumed()
         compose.waitForIdle()
     }
@@ -725,7 +735,7 @@ class NoteA03StorageRecoveryUiTest {
         // there is no live MainActivity left to wait for at that point.
         val activity = runCatching { compose.activity }.getOrNull() ?: return
         if (activity.isDestroyed) return
-        compose.waitUntil(15_000) {
+        waitFor("note library to resume") {
             activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }

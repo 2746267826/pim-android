@@ -813,8 +813,17 @@ class NoteFileStore(private val root: File) {
 
     internal fun localMaterialBelongsTo(note: NoteDocument): Boolean {
         val manifest = File(directory(note.id), "note.json")
-        if (manifest.isFile || File(directory(note.id), "note.json.bak").isFile) {
-            return runCatching { read(note.id) == note }.getOrDefault(false)
+        val backup = File(manifest.path + ".bak")
+        if (existsDefinitely(manifest) || existsDefinitely(backup)) {
+            val bytes = try {
+                readAtomicFileCopies(manifest, MAX_MANIFEST_BYTES)
+            } catch (error: IOException) {
+                if (error.message.orEmpty().contains("different identities")) {
+                    throw NoteMaterialIdentityMismatchException()
+                }
+                throw error
+            } ?: return false
+            return NoteDocument.decode(bytes.toString(Charsets.UTF_8)) == note
         }
         return runCatching {
             val index = readLocalIndex(note.id)

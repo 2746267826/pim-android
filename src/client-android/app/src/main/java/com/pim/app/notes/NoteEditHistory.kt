@@ -128,29 +128,14 @@ internal class NoteEditHistoryStore(private val root: File) {
 
     fun exists(id: String): Boolean {
         require(validNoteId(id))
-        val file = file(id)
-        return file.isFile || File(file.path + ".bak").isFile
+        return atomicFileCopies(file(id)).isNotEmpty()
     }
 
     fun read(id: String): NoteEditHistory? {
         require(validNoteId(id))
         val file = file(id)
-        if (!file.isFile && !File(file.path + ".bak").isFile) return null
-        val bytes = AtomicFile(file).openRead().use { input ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            var total = 0
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= NoteEditHistory.MAX_ENCODED_BYTES) {
-                    "Edit history exceeds the bounded read budget"
-                }
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
-        }
+        // Match AtomicFile's recovery policy by preferring the backup when it exists.
+        val bytes = atomicFileCopies(file).lastOrNull() ?: return null
         return json.decodeFromString<NoteEditHistory>(bytes.toString(Charsets.UTF_8))
             .also { require(it.noteId == id); it.validate() }
     }
@@ -184,14 +169,8 @@ internal class NoteEditHistoryStore(private val root: File) {
         require(validNoteId(id))
         val target = file(id)
         val backup = File(target.path + ".bak")
-        val targetAttributes = attributesIfPresent(target)
-        val backupAttributes = attributesIfPresent(backup)
-        if ((targetAttributes != null && !targetAttributes.isRegularFile) ||
-            (backupAttributes != null && !backupAttributes.isRegularFile)
-        ) {
-            throw IOException("Edit history is not a regular file")
-        }
-        val originalBytes = (targetAttributes?.size() ?: 0L) + (backupAttributes?.size() ?: 0L)
+        val copies = atomicFileCopies(target)
+        val originalBytes = copies.sumOf { it.size.toLong() }
         try {
             AtomicFile(target).delete()
             check(attributesIfPresent(target) == null && attributesIfPresent(backup) == null) {
@@ -207,6 +186,35 @@ internal class NoteEditHistoryStore(private val root: File) {
     }
 
     private fun file(id: String) = File(root, id + ".json").also { require(validNoteId(id)) }
+
+    /** Reads each AtomicFile copy before trusting it or allowing delete() to remove either. */
+    private fun atomicFileCopies(target: File): List<ByteArray> {
+        val backup = File(target.path + ".bak")
+        val copies = listOf(target, backup).mapNotNull { file ->
+            val attributes = attributesIfPresent(file) ?: return@mapNotNull null
+            if (!attributes.isRegularFile) throw IOException("Edit history is not a regular file")
+            if (attributes.size() > NoteEditHistory.MAX_ENCODED_BYTES) {
+                throw IOException("Edit history exceeds the bounded read budget")
+            }
+            val bytes = file.inputStream().use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > NoteEditHistory.MAX_ENCODED_BYTES) {
+                        throw IOException("Edit history exceeds the bounded read budget")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            bytes
+        }
+        return copies
+    }
 
     private fun attributesIfPresent(target: File): BasicFileAttributes? = try {
         Files.readAttributes(

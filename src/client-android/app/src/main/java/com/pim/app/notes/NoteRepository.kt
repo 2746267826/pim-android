@@ -500,6 +500,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      */
     internal fun resetInMemoryStateForTest() {
         synchronized(this@NoteRepository) {
+            pendingMaterialUses.values.toList().forEach { use ->
+                runCatching { use.close() }
+            }
+            pendingMaterialUses.clear()
+            while (pending.tryReceive().isSuccess) Unit
             histories.clear()
             firstReadFailures = 0
             refreshFailures = 0

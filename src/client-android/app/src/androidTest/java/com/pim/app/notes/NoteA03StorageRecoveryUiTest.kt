@@ -120,6 +120,7 @@ class NoteA03StorageRecoveryUiTest {
             closeAllNoteActivities()
             restorePermissions()
             cleanupFiles()
+            notes.resetInMemoryStateForTest()
             restoreSession()
             runCatching { server.shutdown() }
         }
@@ -562,6 +563,11 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun prepareLocalFixtures() {
+        notes.resetInMemoryStateForTest()
+        assertNull(
+            "Resetting repository test state must release pending note pins",
+            NoteMaterialUseRegistry.activeNoteUseReason(),
+        )
         clearNotesRoot()
         cleanupFiles()
         runBlocking { notes.reload() }

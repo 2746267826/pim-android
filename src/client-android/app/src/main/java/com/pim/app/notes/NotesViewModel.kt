@@ -83,6 +83,7 @@ class NotesViewModel @Inject constructor(
     val selectedId = saved.getStateFlow<String?>("noteId", null)
     private var activeNoteUseId: String? = null
     private var activeNoteUse: AutoCloseable? = null
+    private var activeNoteUseTracking = false
     private val mutableMessage = MutableStateFlow<String?>(null)
     val message = mutableMessage.asStateFlow()
     private val mutableBusy = MutableStateFlow(false)
@@ -123,10 +124,6 @@ class NotesViewModel @Inject constructor(
     private var noteSearchReadHit: NoteSearchHit? = null
 
     init {
-        updateActiveNoteUse(selectedId.value)
-        viewModelScope.launch {
-            selectedId.collect(::updateActiveNoteUse)
-        }
         viewModelScope.launch {
             noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
         }
@@ -1021,7 +1018,18 @@ class NotesViewModel @Inject constructor(
     fun dismissCompletion() { mutableCompletion.value = null }
 
     @Synchronized
+    fun startActiveNoteUseTracking() {
+        if (activeNoteUseTracking) return
+        activeNoteUseTracking = true
+        updateActiveNoteUse(selectedId.value)
+        viewModelScope.launch {
+            selectedId.collect(::updateActiveNoteUse)
+        }
+    }
+
+    @Synchronized
     private fun updateActiveNoteUse(noteId: String?) {
+        if (!activeNoteUseTracking) return
         val validId = noteId?.takeIf(::validNoteId)
         if (activeNoteUseId == validId) return
         activeNoteUse?.close()

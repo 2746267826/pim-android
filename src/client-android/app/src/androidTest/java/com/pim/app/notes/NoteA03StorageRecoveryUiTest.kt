@@ -172,17 +172,21 @@ class NoteA03StorageRecoveryUiTest {
         compose.waitUntil(20_000) {
             val state = notes.state.value
             state.loaded && state.refreshFailure == null && !state.entries.any { it.damaged } &&
-                state.documents.containsKey(cloud.noteId)
+                state.entries.any { it.id == cloud.noteId && it.cloudOnly } &&
+                !state.documents.containsKey(cloud.noteId)
         }
         compose.waitForIdle()
 
-        scrollTo("note-open-${cloud.noteId}")
-        compose.onNodeWithTag("note-open-${cloud.noteId}")
+        scrollTo("cloud-note-open-${cloud.noteId}")
+        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
             .assertIsEnabled()
             .assertIsDisplayed()
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         val activity = awaitEditor()
-        compose.waitUntil(20_000) { activity.model.selectedId.value == cloud.noteId }
+        compose.waitUntil(20_000) {
+            activity.model.selectedId.value == cloud.noteId &&
+                activity.model.notes.state.value.documents.containsKey(cloud.noteId)
+        }
         val document = activity.model.notes.state.value.documents.getValue(cloud.noteId)
         assertEquals(cloud.title, document.title)
         assertTrue(document.blocks.any {
@@ -245,7 +249,8 @@ class NoteA03StorageRecoveryUiTest {
         val originalRoot = requirePosixPermissions(notesRoot)
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
-            compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
+            compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
+                .performSemanticsAction(SemanticsActions.OnClick)
             waitFor("cloud-only note indexes") {
                 File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
                     File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
@@ -267,7 +272,17 @@ class NoteA03StorageRecoveryUiTest {
         compose.onNodeWithTag("notes-refresh-retry").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
-            state.loaded && state.refreshFailure == null && state.documents.containsKey(cloud.noteId)
+            state.loaded && state.refreshFailure == null &&
+                state.entries.any { it.id == cloud.noteId && it.cloudOnly } &&
+                !state.documents.containsKey(cloud.noteId)
+        }
+        scrollTo("cloud-note-open-${cloud.noteId}")
+        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        val cloudActivity = awaitEditor()
+        compose.waitUntil(20_000) {
+            cloudActivity.model.selectedId.value == cloud.noteId &&
+                cloudActivity.model.notes.state.value.documents.containsKey(cloud.noteId)
         }
         val merged = notes.state.value
         assertEquals(newer, markdownText(merged.documents.getValue(A2_ID)))

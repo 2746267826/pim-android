@@ -185,7 +185,11 @@ private fun CleanupRecordRow(
         Text(record.path)
         Text(record.status.cleanupLabel() + " · 版本 " + record.versionId.take(8), style = MaterialTheme.typography.bodySmall)
         Text("已上传服务器版本：" + (record.serverVersionId ?: "未知"), style = MaterialTheme.typography.bodySmall)
-        Text("服务器当前版本：" + (record.serverCurrentVersionId ?: "未知"), style = MaterialTheme.typography.bodySmall)
+        Text(
+            "服务器当前版本：" + (record.serverCurrentVersionId ?: "未知"),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("storage-current-server-version-" + index),
+        )
         Text("材料大小：" + record.sizeBytes + " 字节", style = MaterialTheme.typography.bodySmall)
         Text("材料 SHA-256：" + record.sha256, style = MaterialTheme.typography.bodySmall)
         Text("共享引用：" + (record.sharedReferenceStatus ?: "引用状态未知，材料保留"), style = MaterialTheme.typography.bodySmall)

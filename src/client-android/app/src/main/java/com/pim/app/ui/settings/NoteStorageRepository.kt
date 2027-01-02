@@ -326,6 +326,12 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
         recordingProtections: List<NoteStorageRecordingProtection>,
     ): String? {
         if (record.status == NoteMaterialCleanupStatus.Completed) return null
+        if (record.status == NoteMaterialCleanupStatus.Blocked &&
+            receipt !in setOf("Uploaded", "Conflict")
+        ) {
+            return record.reason
+                ?: "服务器回执未确认整版材料，原件保留，只有完整上传回执可以清理"
+        }
         NoteMaterialUseRegistry.noteReason(record.noteId)?.let { return it }
         NoteMaterialUseRegistry.reason(record.versionId, record.path)?.let { return it }
         if (record.path.startsWith("recordings/")) {

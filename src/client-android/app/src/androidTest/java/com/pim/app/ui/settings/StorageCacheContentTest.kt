@@ -163,7 +163,8 @@ class StorageCacheContentTest {
         compose.onNodeWithText("材料大小：37 字节").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("共享引用：无其他本机版本引用").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("材料 SHA-256：$sha256").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("服务器当前版本：未知").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("storage-current-server-version-0")
+            .performScrollTo().assertTextContains("服务器当前版本：未知")
         compose.onNodeWithText("清理阶段：删除本机副本").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("最近尝试（UTC）：2023-11-14T22:13:20.123Z").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("已释放空间：0 字节").performScrollTo().assertIsDisplayed()
@@ -337,9 +338,10 @@ class StorageCacheContentTest {
             assertFalse(state.autoCleanupEnabled)
             val protectedMaterials = state.cleanupRecords.filter { it.versionId == input.id }
             assertEquals(materials.uploadSnapshot(input.id).files.size, protectedMaterials.size)
+            assertTrue(protectedMaterials.all { it.status == NoteMaterialCleanupStatus.Blocked })
+            assertTrue(protectedMaterials.all { it.receipt == null })
             assertTrue(protectedMaterials.all {
-                it.status == NoteMaterialCleanupStatus.Blocked &&
-                    it.reason.orEmpty().contains("只有完整上传回执可以清理")
+                it.reason.orEmpty().contains("只有完整上传回执可以清理")
             })
             assertTrue(state.recordingProtections.any {
                 it.id == activeRecording.id && it.reason.contains("录音进行中")

@@ -190,6 +190,7 @@ class NativeNotesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        model.startActiveNoteUseTracking()
         playbackMediaSession = RecordingPlaybackMediaSession(this, recordingPlayback)
         restorePreparedInkExport(savedInstanceState)
         restorePendingRecordingRequest(savedInstanceState)

@@ -193,13 +193,21 @@ private fun CleanupRecordRow(
         Text("材料大小：" + record.sizeBytes + " 字节", style = MaterialTheme.typography.bodySmall)
         Text("材料 SHA-256：" + record.sha256, style = MaterialTheme.typography.bodySmall)
         Text("共享引用：" + (record.sharedReferenceStatus ?: "引用状态未知，材料保留"), style = MaterialTheme.typography.bodySmall)
-        Text("服务器回执：" + (record.receipt ?: "未知或未收到"), style = MaterialTheme.typography.bodySmall)
+        Text(
+            "服务器回执：" + (record.receipt ?: "未知或未收到"),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("storage-cleanup-receipt-$index"),
+        )
         Text("清理阶段：" + record.stage.cleanupStageLabel(), style = MaterialTheme.typography.bodySmall)
         Text(
             "最近尝试（UTC）：" + (record.lastAttemptAtMillis?.let { Instant.ofEpochMilli(it).toString() } ?: "尚未尝试"),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text("已释放空间：" + record.releasedBytes + " 字节", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "已释放空间：" + record.releasedBytes + " 字节",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("storage-cleanup-released-bytes-$index"),
+        )
         Text(
             record.reason ?: record.status.cleanupDefaultReason(record.receipt),
             style = MaterialTheme.typography.bodySmall,

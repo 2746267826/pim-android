@@ -167,7 +167,8 @@ class StorageCacheContentTest {
             .performScrollTo().assertTextContains("服务器当前版本：未知")
         compose.onNodeWithText("清理阶段：删除本机副本").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("最近尝试（UTC）：2023-11-14T22:13:20.123Z").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已释放空间：0 字节").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("storage-cleanup-released-bytes-0")
+            .performScrollTo().assertTextContains("已释放空间：0 字节")
         compose.onNodeWithText("Permission denied").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-retry-0").performScrollTo().performClick()
         compose.onNodeWithTag("storage-cleanup-row-1").performScrollTo().assertIsDisplayed()
@@ -362,7 +363,8 @@ class StorageCacheContentTest {
             val protectedRow = state.cleanupRecords.indexOfFirst { it.versionId == input.id }
             compose.onNodeWithTag("storage-cleanup-row-$protectedRow")
                 .performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("服务器回执：未知或未收到").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("storage-cleanup-receipt-$protectedRow")
+                .performScrollTo().assertTextContains("服务器回执：未知或未收到")
             compose.onNodeWithTag("storage-cleanup-reason-$protectedRow")
                 .performScrollTo().assertTextContains("服务器回执未确认整版材料，原件保留")
             compose.onNodeWithText("录音进行中，文件仍可能写入，原件保留")
@@ -498,7 +500,7 @@ class StorageCacheContentTest {
 
             use.close()
             val cleared = kotlinx.coroutines.runBlocking { repository.clearCache(NoteCacheCategory.Thumbnails) }
-            assertTrue(cleared.error == null)
+            assertTrue("Thumbnail cache cleanup was blocked: ${cleared.error}", cleared.error == null)
             assertFalse(cloudPhotos.exists())
             assertFalse(bodyPhotos.exists())
         } finally {
@@ -541,11 +543,15 @@ class StorageCacheContentTest {
 
         try {
             val repository = NoteStorageRepository(context)
-            NoteCacheCategory.entries.forEach { category ->
+            val clearResults = NoteCacheCategory.entries.associateWith { category ->
                 kotlinx.coroutines.runBlocking { repository.clearCache(category) }
             }
 
-            assertFalse(cacheFile.exists())
+            assertTrue(
+                "Thumbnail cache cleanup was blocked: ${clearResults[NoteCacheCategory.Thumbnails]?.error}",
+                clearResults[NoteCacheCategory.Thumbnails]?.error == null,
+            )
+            assertFalse("The temporary thumbnail cache file should be removed", cacheFile.exists())
             assertTrue(webDirtyState.isFile)
             assertTrue(dirtyDraft is com.pim.app.notes.NoteArtifactDraftWriteResult.Written)
             assertEquals("unsaved AI review", draftStore.read(binding, draft.localDraftId).text)

@@ -250,8 +250,7 @@ class NoteA03StorageRecoveryUiTest {
         val originalRoot = requirePosixPermissions(notesRoot)
         Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
-            compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
-                .performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
             waitFor("cloud-only note indexes") {
                 File(notesRoot, "${cloud.noteId}/local-index.json").isFile &&
                     File(notesRoot, "${cloud.noteId}/cloud-material-index.json").isFile
@@ -279,8 +278,7 @@ class NoteA03StorageRecoveryUiTest {
         }
         scrollTo("cloud-note-open-${cloud.noteId}")
         awaitCloudCardOpenable(cloud.noteId)
-        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}")
-            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
         val cloudActivity = awaitEditor()
         compose.waitUntil(20_000) {
             cloudActivity.model.selectedId.value == cloud.noteId &&

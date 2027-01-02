@@ -180,6 +180,14 @@ class NativeNotesActivity : ComponentActivity() {
         if (uri != null && id != null) model.exportMaterial(id) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write material export") }
         else if (uri != null) model.tell("无法确认已保存材料，未导出；不会改用当前新稿，请重新选择材料")
     }
+    private val exportAsrTask = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val taskId = model.consumeAsrExport()
+        if (uri != null && taskId != null) {
+            model.exportAsrTask(taskId) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write ASR export") }
+        } else if (uri != null) {
+            model.tell("无法确认固定转写任务，未导出；请重新打开原任务")
+        }
+    }
     private val importPackage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) model.tell("已取消导入文档包")
         else model.importDocument(
@@ -333,9 +341,23 @@ class NativeNotesActivity : ComponentActivity() {
                     loadSegments = model::loadAsrSegments,
                     stop = model::stopAsr,
                     retry = model::retryAsr,
+                    retranscribeSegment = model::retranscribeAsrSegment,
+                    replayRetranscription = model::replayAsrRetranscription,
+                    markNoContent = model::markAsrSegmentNoContent,
+                    restoreNoContent = model::restoreAsrSegmentNoContent,
                     start = model::startAsr,
                     replayStart = model::replayAsrStart,
                     replayRetry = model::replayAsrRetry,
+                    resolveTranscriptResult = model::resolveAsrTranscriptResult,
+                    replayTranscriptResult = model::replayAsrTranscriptResult,
+                    exportTask = { taskId ->
+                        model.prepareAsrExport(taskId)
+                        try { exportAsrTask.launch("PIM-ASR-$taskId.zip") }
+                        catch (_: Exception) {
+                            model.consumeAsrExport()
+                            model.tell("没有可用的转写导出位置；原转写和录音保留")
+                        }
+                    },
                     openDerived = { versionId, noteId, asrTaskId ->
                         model.openArtifacts(versionId, noteId, asrTaskId, "")
                     },

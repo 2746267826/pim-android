@@ -5,6 +5,8 @@ import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrDestinationDto
+import com.pim.core.contract.NoteAsrRouteConsent
+import com.pim.core.contract.NoteAsrRouteConfigDto
 import com.pim.core.network.BoundUploadSession
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingChunk
@@ -41,6 +43,39 @@ data class NoteAsrRetryIntent(
     val createdAtMillis: Long,
 )
 
+@Serializable
+data class NoteAsrRetranscriptionIntent(
+    val taskId: String,
+    val segmentIndex: Int,
+    val retryId: String,
+    val expectedRevision: String,
+    val destination: AiAsrDestinationConsent?,
+    val route: NoteAsrRouteConsent,
+    val phase: NoteAsrIntentPhase = NoteAsrIntentPhase.Prepared,
+    val createdAtMillis: Long,
+) {
+    val requiresVerification: Boolean
+        get() = phase == NoteAsrIntentPhase.Submitting || phase == NoteAsrIntentPhase.VerificationPending
+}
+
+internal val NoteAsrRetranscriptionIntent.blocksAnotherSubmission: Boolean
+    get() = phase == NoteAsrIntentPhase.Prepared || requiresVerification ||
+        phase == NoteAsrIntentPhase.Accepted
+
+@Serializable
+data class NoteAsrTranscriptResultIntent(
+    val segmentIndex: Int,
+    val operationId: String,
+    val expectedRevision: String,
+    val resultIdentity: String,
+    val choice: String,
+    val phase: NoteAsrIntentPhase = NoteAsrIntentPhase.Prepared,
+    val createdAtMillis: Long,
+) {
+    val requiresVerification: Boolean
+        get() = phase == NoteAsrIntentPhase.Submitting || phase == NoteAsrIntentPhase.VerificationPending
+}
+
 internal fun NoteAsrRetryIntent.requiresExplicitReplay(): Boolean =
     phase == NoteAsrIntentPhase.Submitting || phase == NoteAsrIntentPhase.VerificationPending
 
@@ -75,8 +110,13 @@ data class NoteAsrTaskRecord(
     val localPhase: NoteAsrIntentPhase,
     val task: NoteAsrTaskDto? = null,
     val segments: List<NoteAsrSegmentDto> = emptyList(),
+    val locallyPreservedPendingTranscriptRevisions: Map<Int, String> = emptyMap(),
     val segmentsComplete: Boolean = false,
     val pendingRetry: NoteAsrRetryIntent? = null,
+    // Read checkpoints written by earlier builds, while new operations use the per-segment list.
+    val pendingRetranscription: NoteAsrRetranscriptionIntent? = null,
+    val pendingRetranscriptions: List<NoteAsrRetranscriptionIntent> = emptyList(),
+    val pendingTranscriptResult: NoteAsrTranscriptResultIntent? = null,
     val lastProblem: String? = null,
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
@@ -99,6 +139,9 @@ data class NoteAsrRepositoryState(
     val destinations: List<NoteAsrDestinationDto> = emptyList(),
     val destinationProblem: String? = null,
     val destinationBinding: BoundUploadSession? = null,
+    val routeConfig: com.pim.core.contract.NoteAsrRouteConfigDto? = null,
+    val routeConfigProblem: String? = null,
+    val routeConfigBinding: BoundUploadSession? = null,
     val segmentsLoadingTaskId: String? = null,
     val message: String? = null,
     val loadFailed: Boolean = false,
@@ -141,6 +184,133 @@ internal fun NoteAsrDestinationDto.consentIdentity() = NoteAsrDestinationConsent
 
 internal fun NoteAsrDestinationDto.displayLabel(): String =
     displayName.ifBlank { model.ifBlank { modelId.take(8) } }
+
+internal data class NoteAsrRetranscriptionTarget(
+    val key: String,
+    val label: String,
+    val model: String,
+    val route: String,
+    val destination: AiAsrDestinationConsent?,
+)
+
+internal fun configuredRetranscriptionTargets(
+    config: NoteAsrRouteConfigDto,
+    destinations: List<NoteAsrDestinationDto>,
+): List<NoteAsrRetranscriptionTarget> = buildList {
+    config.localModelId?.takeIf(String::isNotBlank)?.let { modelId ->
+        add(NoteAsrRetranscriptionTarget(
+            key = "local:" + modelId + ":" + config.localModelRevision.orEmpty(),
+            label = "本机模型",
+            model = modelId,
+            route = "local",
+            destination = null,
+        ))
+    }
+    destinations.forEach { destination ->
+        if (!destination.backgroundProcessingAvailable) return@forEach
+        if (config.cloudModelId != null && config.cloudModelId != destination.modelId) return@forEach
+        val route = if (config.cloudModelId != null) config.effectiveCloudRoute ?: config.defaultRoute
+        else if (destination.presetId == "mimo-multimodal") "cloud-multimodal" else "cloud-asr"
+        val multimodal = destination.presetId == "mimo-multimodal"
+        if ((route == "cloud-multimodal") == multimodal && route in setOf("cloud-asr", "cloud-multimodal")) {
+            add(NoteAsrRetranscriptionTarget(
+                key = destination.modelId + ":" + destination.modelRevision + ":" + destination.presetVersion,
+                label = destination.displayLabel(),
+                model = destination.model,
+                route = route,
+                destination = destination.asAsrConsent(),
+            ))
+        }
+    }
+}
+
+internal fun NoteAsrTaskRecord.defaultRetranscriptionTarget(
+    segment: NoteAsrSegmentDto,
+    targets: List<NoteAsrRetranscriptionTarget>,
+): NoteAsrRetranscriptionTarget? {
+    val adopted = targets.firstOrNull {
+        it.destination == segment.adoptedDestination && it.route == segment.adoptedRoute
+    }
+    if (adopted != null) return adopted
+    val original = targets.firstOrNull { it.destination == destination }
+    return original ?: targets.firstOrNull { it.route == segment.adoptedRoute } ?: targets.firstOrNull()
+}
+
+internal fun NoteAsrSegmentDto.defaultRetranscriptionExecutionMode(
+    target: NoteAsrRetranscriptionTarget,
+): String = if (target.route == "cloud-multimodal" &&
+    adoptedExecutionMode.equals("batch", ignoreCase = true)) "batch" else "realtime"
+
+internal fun NoteAsrTaskRecord.pendingRetranscriptionFor(
+    segmentIndex: Int,
+): NoteAsrRetranscriptionIntent? = pendingRetranscriptions.lastOrNull { it.segmentIndex == segmentIndex }
+    ?: pendingRetranscription?.takeIf { it.segmentIndex == segmentIndex }
+
+internal fun NoteAsrTaskRecord.allPendingRetranscriptions(): List<NoteAsrRetranscriptionIntent> = buildList {
+    addAll(pendingRetranscriptions)
+    pendingRetranscription?.takeIf { legacy -> none { it.retryId == legacy.retryId } }?.let(::add)
+}
+
+internal fun NoteAsrTaskRecord.withPendingRetranscription(
+    intent: NoteAsrRetranscriptionIntent,
+): NoteAsrTaskRecord = copy(
+    pendingRetranscription = pendingRetranscription?.takeUnless { it.segmentIndex == intent.segmentIndex },
+    pendingRetranscriptions = pendingRetranscriptions
+        .filterNot { it.segmentIndex == intent.segmentIndex || it.retryId == intent.retryId } + intent,
+)
+
+internal fun NoteAsrTaskRecord.replacePendingRetranscription(
+    intent: NoteAsrRetranscriptionIntent,
+): NoteAsrTaskRecord = copy(
+    pendingRetranscription = pendingRetranscription?.let {
+        if (it.retryId == intent.retryId) intent else it
+    },
+    pendingRetranscriptions = pendingRetranscriptions.map {
+        if (it.retryId == intent.retryId) intent else it
+    },
+)
+
+internal fun NoteAsrTaskRecord.removePendingRetranscription(
+    retryId: String,
+): NoteAsrTaskRecord = copy(
+    pendingRetranscription = pendingRetranscription?.takeUnless { it.retryId == retryId },
+    pendingRetranscriptions = pendingRetranscriptions.filterNot { it.retryId == retryId },
+)
+
+internal fun NoteAsrSegmentDto.transcriptCandidateIdentity(): String {
+    val pendingSentencePayload = pendingSentences.orEmpty().joinToString(separator = "") { sentence ->
+        listOf(
+            sentence.id,
+            sentence.ordinal.toString(),
+            sentence.startSeconds.toBits().toString(),
+            sentence.endSeconds.toBits().toString(),
+            sentence.text,
+            sentence.modelSpeaker.orEmpty(),
+            sentence.speakerId.orEmpty(),
+            sentence.speakerName.orEmpty(),
+            sentence.hasSpeakerOverride?.toString().orEmpty(),
+            sentence.sourceRequestId.orEmpty(),
+            sentence.timestampEstimated?.toString().orEmpty(),
+        ).joinToString(separator = "") { value -> value.length.toString() + ":" + value }
+    }
+    val payload = listOf(
+        index.toString(),
+        transcriptResultIdentity.orEmpty(),
+        receiptKind.orEmpty(),
+        transcript.orEmpty(),
+        pendingTranscript.orEmpty(),
+        pendingSentencePayload,
+        pendingSentenceTimelineHasGaps?.toString().orEmpty(),
+        pendingSentenceTimelineHasOverlaps?.toString().orEmpty(),
+        pendingSentenceTimelineIssue.orEmpty(),
+        transcriptEditing?.toString().orEmpty(),
+        transcriptManuallyModified?.toString().orEmpty(),
+        transcriptManuallyCleared?.toString().orEmpty(),
+    ).joinToString(separator = "") { it.length.toString() + ":" + it }
+    return java.security.MessageDigest.getInstance("SHA-256")
+        .digest(payload.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
 
 const val NOTE_ASR_SAMPLE_RATE = 16_000
 const val SAFE_DESTINATION_PENDING =
@@ -261,11 +431,15 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
         NoteAsrStatus.NeedsAttention -> "$coverage；还有 ${remote.failedSegments} 段失败或待核对，整篇尚未完成。"
         NoteAsrStatus.Succeeded -> when {
             !segmentsComplete -> "$coverage；服务器标记成功，但录音转写尚未全部加载，不能确认全篇完整。"
-            segments.any { it.status == "Succeeded" && it.transcript.isNullOrBlank() } ->
-                "$coverage；有 ${segments.count { it.status == "Succeeded" && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
-            segments.any { it.status != "Succeeded" } -> "$coverage；逐段状态与总状态不一致，请核对缺口。"
+            segments.any { !it.isNoContentMarked() && it.transcript.isNullOrBlank() } ->
+                "$coverage；有 ${segments.count { !it.isNoContentMarked() && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
+            segments.any { !it.isProcessedForCompletion() } ->
+                "$coverage；有 ${segments.count { !it.isProcessedForCompletion() }} 段仍需核对，请试听或重新处理。"
             !canClaimWholeComplete() -> "$coverage；还有材料或片段没有完成，不能视为整篇完成。"
-            else -> "$coverage；全部片段均有非空文字。"
+            else -> {
+                val noContent = segments.count { it.isNoContentMarked() }
+                "$coverage；全部片段均已处理${if (noContent > 0) "，其中 ${noContent} 段标记为无内容" else ""}。"
+            }
         }
         NoteAsrStatus.Unknown -> "$coverage；服务器返回了暂时无法识别的处理情况，请刷新确认。"
         else -> coverage
@@ -291,12 +465,92 @@ fun NoteAsrTaskRecord.canClaimWholeComplete(): Boolean {
         remote.completedSegments == remote.totalSegments &&
         remote.completedSamples == remote.totalSamples &&
         segments.size == remote.totalSegments &&
-        segments.all { it.status == "Succeeded" && !it.transcript.isNullOrBlank() }
+        segments.all { it.isProcessedForCompletion() }
 }
 
 fun NoteAsrTaskRecord.isRetryEligible(segment: NoteAsrSegmentDto): Boolean =
     task != null && segment.status in RETRYABLE_SEGMENT_STATUSES && segment.attempts.size < 10 &&
+    !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
+    pendingRetranscriptionFor(segment.index)?.blocksAnotherSubmission != true &&
     !segment.status.equals("Running", ignoreCase = true) && !segment.status.equals("Succeeded", ignoreCase = true)
+
+internal fun NoteAsrTaskRecord.canRetranscribeSegment(segment: NoteAsrSegmentDto): Boolean =
+    task != null && !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
+        segment.pendingTranscript.isNullOrBlank() &&
+        pendingRetranscriptionFor(segment.index)?.blocksAnotherSubmission != true &&
+        (segment.status.equals("Succeeded", ignoreCase = true) ||
+            segment.status.equals("Incomplete", ignoreCase = true) ||
+            segment.awaitingExplicitRetranscription == true)
+
+internal fun NoteAsrSegmentDto.isNoContentMarked(): Boolean =
+    noContentMarked == true || status.equals("NoContent", ignoreCase = true)
+
+internal fun NoteAsrSegmentDto.isRetranscriptionRunning(): Boolean =
+    status.equals("Retranscribing", ignoreCase = true) ||
+        retranscriptionStatus?.trim()?.lowercase(java.util.Locale.ROOT) in
+        setOf("queued", "running", "prepared", "submitting", "verificationpending", "unknown")
+
+private fun NoteAsrSegmentDto.isProcessedForCompletion(): Boolean =
+    isNoContentMarked() || (status.equals("Succeeded", ignoreCase = true) && !transcript.isNullOrBlank())
+
+internal fun NoteAsrTaskRecord.validSentenceTimeline(
+    segment: NoteAsrSegmentDto,
+): List<com.pim.core.contract.NoteAsrTranscriptSentenceDto>? {
+    val sentences = segment.sentences.orEmpty()
+    val transcript = segment.transcript?.takeIf(String::isNotBlank) ?: return null
+    if (sentences.isEmpty()) return null
+    if (!segment.sentenceTimelineIssue.isNullOrBlank()) return null
+    if (sentences.any { it.id.isBlank() || it.text.isBlank() } ||
+        sentences.map { it.id }.distinct().size != sentences.size ||
+        sentences.withIndex().any { (index, sentence) -> sentence.ordinal != index }) return null
+    val sampleRate = effectiveSampleRate.toDouble()
+    val segmentEndSamples = segment.recordingOffsetSamples + segment.samples
+    if (!sampleRate.isFinite() || sampleRate <= 0.0 || segment.recordingOffsetSamples < 0L ||
+        segment.samples <= 0L || segmentEndSamples < segment.recordingOffsetSamples) return null
+    val recordingStartSeconds = segment.recordingOffsetSamples.toDouble() / sampleRate
+    val recordingEndSeconds = segmentEndSamples.toDouble() / sampleRate
+    if (!recordingStartSeconds.isFinite() || !recordingEndSeconds.isFinite() ||
+        recordingEndSeconds <= recordingStartSeconds) return null
+    if (segment.sentenceTimelineHasOverlaps == true || sentences.any { sentence ->
+            !sentence.startSeconds.isFinite() || !sentence.endSeconds.isFinite() ||
+                sentence.startSeconds < recordingStartSeconds ||
+                sentence.endSeconds <= sentence.startSeconds ||
+                sentence.endSeconds > recordingEndSeconds
+        }) return null
+    if (sentences.zipWithNext().any { (left, right) ->
+            left.startSeconds > right.startSeconds || left.endSeconds > right.startSeconds
+        }) return null
+    val transcriptText = transcript.filterNot { it.isWhitespace() }
+    val sentenceText = sentences.joinToString(separator = "") { it.text.filterNot { character -> character.isWhitespace() } }
+    if (transcriptText != sentenceText) return null
+    return sentences
+}
+
+internal fun NoteAsrSegmentDto.sentenceTimelineFallbackReason(): String? {
+    if (sentences.isNullOrEmpty()) return sentenceTimelineIssue?.takeIf(String::isNotBlank)
+    return sentenceTimelineIssue?.takeIf(String::isNotBlank)
+        ?: "句级时间无效，已回退到片段定位"
+}
+
+internal fun NoteAsrSegmentDto.sentenceTimelineDiagnostics(): List<String> = buildList {
+    sentenceTimelineIssue?.takeIf(String::isNotBlank)?.let { add(it) }
+    if (sentenceTimelineHasGaps == true) add("句级时间存在间隙")
+    if (sentenceTimelineHasOverlaps == true) add("句级时间存在重叠")
+}
+
+internal fun NoteAsrTaskRecord.sentencePlaybackOffset(
+    segment: NoteAsrSegmentDto,
+    sentence: com.pim.core.contract.NoteAsrTranscriptSentenceDto,
+): Long? {
+    if (validSentenceTimeline(segment)?.contains(sentence) != true || !canPlaySegment(segment)) return null
+    val position = (sentence.startSeconds * effectiveSampleRate.toDouble()).toLong()
+    val segmentEnd = segment.recordingOffsetSamples + segment.samples
+    if (position < segment.recordingOffsetSamples || position >= segmentEnd) return null
+    return position
+}
+
+internal fun com.pim.core.contract.NoteAsrTranscriptSentenceDto.speakerLabel(): String =
+    speakerName?.takeIf(String::isNotBlank) ?: modelSpeaker?.takeIf(String::isNotBlank) ?: "未标注"
 
 data class NoteAsrRecordingGroup(
     val recordingId: String,

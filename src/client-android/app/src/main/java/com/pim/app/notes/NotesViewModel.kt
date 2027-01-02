@@ -1119,10 +1119,48 @@ class NotesViewModel @Inject constructor(
     }
 
     fun refreshAsr() { viewModelScope.launch { asr.refresh() } }
+    fun prepareAsrExport(taskId: String) { saved["exportAsrTaskId"] = taskId }
+    fun consumeAsrExport(): String? = saved.remove("exportAsrTaskId")
+    fun exportAsrTask(taskId: String, open: () -> java.io.OutputStream) {
+        viewModelScope.launch { asr.exportTask(taskId, open) }
+    }
     fun refreshAsrTask(id: String) { viewModelScope.launch { asr.refreshTask(id) } }
     fun loadAsrSegments(id: String) { viewModelScope.launch { asr.loadSegments(id) } }
     fun stopAsr(id: String) { viewModelScope.launch { asr.stop(id) } }
     fun retryAsr(id: String, indexes: List<Int>) { viewModelScope.launch { asr.retry(id, indexes, true) } }
+    fun retranscribeAsrSegment(
+        id: String,
+        segmentIndex: Int,
+        destination: com.pim.core.contract.AiAsrDestinationConsent?,
+        route: com.pim.core.contract.NoteAsrRouteConsent,
+    ) {
+        viewModelScope.launch { asr.retranscribeSegment(id, segmentIndex, destination, route) }
+    }
+    fun replayAsrRetranscription(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.replayRetranscription(id, segmentIndex) }
+    }
+    fun resolveAsrTranscriptResult(
+        id: String,
+        segmentIndex: Int,
+        choice: String,
+        displayedRevision: String,
+        displayedResultIdentity: String,
+    ) {
+        viewModelScope.launch {
+            asr.resolveTranscriptResult(
+                id, segmentIndex, choice, displayedRevision, displayedResultIdentity,
+            )
+        }
+    }
+    fun replayAsrTranscriptResult(id: String) {
+        viewModelScope.launch { asr.replayTranscriptResult(id) }
+    }
+    fun markAsrSegmentNoContent(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.markNoContent(id, segmentIndex) }
+    }
+    fun restoreAsrSegmentNoContent(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.restoreNoContent(id, segmentIndex) }
+    }
     fun startAsr(versionId: String, destination: NoteAsrDestinationDto, language: String) {
         viewModelScope.launch {
             try {

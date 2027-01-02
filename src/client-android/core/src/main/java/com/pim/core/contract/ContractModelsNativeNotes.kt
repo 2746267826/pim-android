@@ -683,6 +683,32 @@ data class NoteAsrDestinationsDtoApiResponse(
 )
 
 @Serializable
+data class NoteAsrRouteConfigDto(
+    val cloudConfigured: Boolean,
+    val cloudModelId: String? = null,
+    val consentVersion: String,
+    val defaultRoute: String,
+    val effectiveCloudModelId: String? = null,
+    val effectiveCloudModelName: String? = null,
+    val effectiveCloudRoute: String? = null,
+    val globalCloudModelId: String? = null,
+    val globalCloudModelName: String? = null,
+    val globalCloudRoute: String? = null,
+    val localModelId: String? = null,
+    val localModelRevision: String? = null,
+    val revision: String,
+    val updatedAt: String,
+)
+
+@Serializable
+data class NoteAsrRouteConfigDtoApiResponse(
+    val code: Int,
+    val data: NoteAsrRouteConfigDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
 data class NoteAsrRouteConsent(
     val batchScopeConfirmed: Boolean? = null,
     val configRevision: String,
@@ -690,6 +716,13 @@ data class NoteAsrRouteConsent(
     val consentVersion: String,
     val executionMode: String? = null,
     val route: String,
+)
+
+@Serializable
+data class NoteAsrSegmentDispositionRequest(
+    val expectedRevision: String,
+    val expectedUserId: String,
+    val operationId: String,
 )
 
 @Serializable
@@ -739,6 +772,14 @@ data class NoteAsrSegmentDto(
     val transcriptManuallyCleared: Boolean? = null,
     val transcriptManuallyModified: Boolean? = null,
     val transcriptResultIdentity: String? = null,
+)
+
+@Serializable
+data class NoteAsrSegmentResultRequest(
+    val choice: String,
+    val expectedRevision: String,
+    val expectedUserId: String,
+    val operationId: String,
 )
 
 @Serializable

@@ -34,6 +34,9 @@ import com.pim.core.contract.NativeNoteTagDtoIReadOnlyListApiResponse
 import com.pim.core.contract.NativeNoteTagRecycleDtoApiResponse
 import com.pim.core.contract.NativeNoteTagRestorePreviewDtoApiResponse
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.NoteAsrRouteConfigDtoApiResponse
+import com.pim.core.contract.NoteAsrSegmentResultRequest
+import com.pim.core.contract.NoteAsrSegmentDispositionRequest
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
@@ -304,6 +307,9 @@ interface NativeNotesApi {
     @GET("native-notes/asr-tasks/destinations")
     suspend fun getNoteAsrDestinations(): NoteAsrDestinationsDtoApiResponse
 
+    @GET("native-notes/asr-routing/config")
+    suspend fun getNoteAsrRouteConfig(): NoteAsrRouteConfigDtoApiResponse
+
     @GET("native-notes/asr-tasks")
     suspend fun getNoteAsrTasks(): NoteAsrTaskDtoIReadOnlyListApiResponse
 
@@ -327,6 +333,34 @@ interface NativeNotesApi {
     suspend fun retryNoteAsrTask(
         @Path("taskId") taskId: String,
         @Body request: RetryNoteAsrRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/retranscribe")
+    suspend fun retranscribeNoteAsrSegment(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: RetryNoteAsrRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/no-content")
+    suspend fun markNoteAsrSegmentNoContent(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: NoteAsrSegmentDispositionRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/restore-no-content")
+    suspend fun restoreNoteAsrSegmentNoContent(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: NoteAsrSegmentDispositionRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/transcript-result")
+    suspend fun resolveNoteAsrSegmentTranscript(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: NoteAsrSegmentResultRequest
     ): NoteAsrTaskDtoApiResponse
 
     // Fixed native-note derived artifacts. The same bound owner/server route family covers these calls.

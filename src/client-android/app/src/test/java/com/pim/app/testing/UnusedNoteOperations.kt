@@ -35,6 +35,10 @@ internal interface UnusedNoteOperations : ApiService {
         outlookOnly: Boolean?,
         timezone: String?,
     ): CalendarLayerResponseApiResponse = error("Unexpected calendar layer read")
+    override suspend fun createCalendar(request: CreateCalendarRequest): CalendarResponseApiResponse =
+        error("Unexpected calendar create")
+    override suspend fun createEvent(request: CreateEventRequest): EventResponseApiResponse =
+        error("Unexpected event create")
 
     override suspend fun getTasksPaged(
         inbox: Boolean?,
@@ -49,6 +53,8 @@ internal interface UnusedNoteOperations : ApiService {
         page: Int?,
         pageSize: Int?
     ): TaskResponsePagedResultApiResponse = error("Unexpected paged task read")
+    override suspend fun createTask(request: CreateTaskRequest): TaskResponseApiResponse =
+        error("Unexpected task create")
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
     override suspend fun createAdminUser(request: CreateUserRequest): AdminUserDtoApiResponse =
@@ -268,12 +274,17 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getNoteProcessingStatus(noteId: String, versionId: String): NoteProcessingStatusDtoApiResponse = error("Unexpected note processing status")
     override suspend fun getNoteAsrSources(offset: Int, limit: Int): NoteAsrSourcesSnapshotDtoApiResponse = error("Unexpected ASR sources")
     override suspend fun getNoteAsrDestinations(): NoteAsrDestinationsDtoApiResponse = error("Unexpected ASR destinations")
+    override suspend fun getNoteAsrRouteConfig(): NoteAsrRouteConfigDtoApiResponse = error("Unexpected ASR route config")
     override suspend fun getNoteAsrTasks(): NoteAsrTaskDtoIReadOnlyListApiResponse = error("Unexpected ASR list")
     override suspend fun startNoteAsrTask(request: StartNoteAsrRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR start")
     override suspend fun getNoteAsrTask(taskId: String): NoteAsrTaskDtoApiResponse = error("Unexpected ASR task")
     override suspend fun getNoteAsrSegments(taskId: String, offset: Int, limit: Int): NoteAsrSegmentsDtoApiResponse = error("Unexpected ASR segments")
     override suspend fun stopNoteAsrTask(taskId: String): NoteAsrTaskDtoApiResponse = error("Unexpected ASR stop")
     override suspend fun retryNoteAsrTask(taskId: String, request: RetryNoteAsrRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR retry")
+    override suspend fun retranscribeNoteAsrSegment(taskId: String, segmentIndex: Int, request: RetryNoteAsrRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR segment retranscription")
+    override suspend fun markNoteAsrSegmentNoContent(taskId: String, segmentIndex: Int, request: NoteAsrSegmentDispositionRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR no-content mark")
+    override suspend fun restoreNoteAsrSegmentNoContent(taskId: String, segmentIndex: Int, request: NoteAsrSegmentDispositionRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR no-content restore")
+    override suspend fun resolveNoteAsrSegmentTranscript(taskId: String, segmentIndex: Int, request: NoteAsrSegmentResultRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR transcript-result resolution")
     override suspend fun getNoteDerivedLimits(): NoteDerivedLimitsDtoApiResponse = error("Unexpected derived limits")
     override suspend fun getNoteDerivedDestinations(): NoteDerivedDestinationsDtoApiResponse = error("Unexpected derived destinations")
     override suspend fun getNoteDerivedSources(offset: Int, limit: Int): NoteAsrSourcesDtoApiResponse = error("Unexpected derived sources")
@@ -319,4 +330,102 @@ internal interface UnusedNoteOperations : ApiService {
         error("Unexpected recycle-bin restore")
     override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =
         error("Unexpected recycle-bin purge")
+
+    override suspend fun login(request: LoginRequest): AuthResponseApiResponse = error("Unexpected login")
+    override suspend fun refresh(request: RefreshRequest): retrofit2.Response<AuthResponseApiResponse> =
+        error("Unexpected refresh")
+
+    override suspend fun getCalendars(): CalendarResponseListApiResponse = error("Unexpected calendar list")
+    override suspend fun getEvents(
+        start: String,
+        end: String,
+        page: Int?,
+        pageSize: Int?,
+    ): EventResponsePagedResultApiResponse = error("Unexpected event list")
+    override suspend fun updateEvent(id: String, request: UpdateEventRequest): EventResponseApiResponse =
+        error("Unexpected event update")
+    override suspend fun deleteEvent(id: String): OutlookWriteResultApiResponse = error("Unexpected event delete")
+    override suspend fun getTasks(inbox: Boolean?): TaskResponsePagedResultApiResponse = error("Unexpected task list")
+    override suspend fun updateTask(id: String, request: UpdateTaskRequest): TaskResponseApiResponse =
+        error("Unexpected task update")
+    override suspend fun deleteTask(id: String): CalendarOperationResultApiResponse = error("Unexpected task delete")
+    override suspend fun getTaskSegments(id: String): TaskExecutionSegmentResponseIReadOnlyListApiResponse =
+        error("Unexpected task segments")
+    override suspend fun getTaskTimer(id: String): TaskTimerStateResponseApiResponse = error("Unexpected task timer")
+    override suspend fun startTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer start")
+    override suspend fun pauseTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer pause")
+    override suspend fun stopTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer stop")
+    override suspend fun importIcs(body: RequestBody): ImportReportApiResponse = error("Unexpected calendar import")
+    override suspend fun exportIcs(start: String, end: String): okhttp3.ResponseBody =
+        error("Unexpected calendar export")
+    override suspend fun syncOutlook(request: OutlookSyncRequest): OutlookSyncBatchResponseApiResponse =
+        error("Unexpected Outlook sync")
+
+    override suspend fun sendHeartbeat(request: DaemonHeartbeatRequest): DaemonHeartbeatDtoApiResponse =
+        error("Unexpected daemon heartbeat")
+    override suspend fun sendEndpointHeartbeat(
+        deviceId: String,
+        request: EndpointHeartbeatRequest,
+    ): EndpointStatusDtoApiResponse = error("Unexpected endpoint heartbeat")
+    override suspend fun getClientLatest(): ClientShellLatestResponse = error("Unexpected client latest read")
+
+    override suspend fun registerMobileDevice(request: MobileDeviceRegisterRequest): MobileDeviceDtoApiResponse =
+        error("Unexpected mobile device registration")
+    override suspend fun getMobileGaps(request: MobileGapRequest): MobileGapResponseApiResponse =
+        error("Unexpected mobile gaps read")
+    override suspend fun uploadMobileUsage(request: MobileUsageEventsUploadRequest): MobileUsageIngestResultApiResponse =
+        error("Unexpected mobile usage upload")
+    override suspend fun uploadMobileForensics(request: MobileForensicsUploadRequest): MobileForensicsIngestResultApiResponse =
+        error("Unexpected mobile forensics upload")
+    override suspend fun uploadMobileLocation(request: MobileLocationPointRequest): MobileLocationPointDtoApiResponse =
+        error("Unexpected mobile location upload")
+    override suspend fun uploadMobileLocationsBatch(
+        request: MobileLocationPointsUploadRequest,
+    ): MobileLocationPointsUploadResultApiResponse = error("Unexpected mobile location batch upload")
+    override suspend fun getMobileSummary(date: String?, deviceId: String?): MobileUsageSummaryResponseApiResponse =
+        error("Unexpected mobile summary read")
+    override suspend fun getMobileTimeline(
+        date: String?,
+        deviceId: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): MobileTimelineResponseApiResponse = error("Unexpected mobile timeline read")
+    override suspend fun getMobileQuality(
+        date: String?,
+        deviceId: String?,
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+    ): MobileQualityResponseApiResponse = error("Unexpected mobile quality read")
+    override suspend fun getMobileLocationHistory(
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationHistoryResponseApiResponse = error("Unexpected mobile location history read")
+    override suspend fun getMobileLocationOverview(
+        rangeStartUtc: String,
+        rangeEndUtc: String,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationAnalyticsOverviewResponseApiResponse = error("Unexpected mobile location overview read")
+    override suspend fun getMobileLocationTracks(
+        rangeStartUtc: String,
+        rangeEndUtc: String,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationTrackDtoIReadOnlyListApiResponse = error("Unexpected mobile location tracks read")
+    override suspend fun getMobileLocationSegmentPoints(
+        segmentId: String,
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+        timezone: String?,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+        includeRejected: Boolean,
+        cursor: String?,
+        pageSize: Int?,
+    ): MobileLocationSegmentPointPageDtoApiResponse = error("Unexpected mobile segment points read")
 }

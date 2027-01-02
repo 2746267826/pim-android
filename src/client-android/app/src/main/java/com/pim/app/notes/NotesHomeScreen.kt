@@ -68,9 +68,15 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             loadSegments = model::loadAsrSegments,
             stop = model::stopAsr,
             retry = model::retryAsr,
+            retranscribeSegment = model::retranscribeAsrSegment,
+            replayRetranscription = model::replayAsrRetranscription,
+            markNoContent = model::markAsrSegmentNoContent,
+            restoreNoContent = model::restoreAsrSegmentNoContent,
             start = model::startAsr,
             replayStart = model::replayAsrStart,
             replayRetry = model::replayAsrRetry,
+            resolveTranscriptResult = model::resolveAsrTranscriptResult,
+            replayTranscriptResult = model::replayAsrTranscriptResult,
             openDerived = { versionId, noteId, asrTaskId ->
                 model.openArtifacts(versionId, noteId, asrTaskId, "")
             },

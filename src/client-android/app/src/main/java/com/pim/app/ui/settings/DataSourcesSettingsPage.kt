@@ -3,10 +3,16 @@ package com.pim.app.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +44,9 @@ internal fun DataSourcesSettingsPage(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var webOpenFailure by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPlatform by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = selectedPlatform != null) { selectedPlatform = null }
 
     LaunchedEffect(viewModel) {
         viewModel.refresh()
@@ -49,6 +58,9 @@ internal fun DataSourcesSettingsPage(
         onOpenWebAuthorization = {
             webOpenFailure = openWebSettings(context, apiAddress)
         },
+        selectedPlatform = selectedPlatform,
+        onSelectPlatform = { selectedPlatform = it },
+        onBackToPlatforms = { selectedPlatform = null },
         webOpenFailure = webOpenFailure,
         modifier = modifier,
     )
@@ -59,6 +71,9 @@ internal fun DataSourcesContent(
     state: DataSourcesUiState,
     onRefresh: () -> Unit,
     onOpenWebAuthorization: () -> Unit,
+    selectedPlatform: String? = null,
+    onSelectPlatform: (String) -> Unit = {},
+    onBackToPlatforms: () -> Unit = {},
     webOpenFailure: String? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -68,7 +83,49 @@ internal fun DataSourcesContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PimSection("云盘账号", modifier = Modifier.testTag("data-sources-accounts")) {
+        if (selectedPlatform == null) {
+            PimSection("数据平台", modifier = Modifier.testTag("data-sources-platforms")) {
+                PlatformRow(
+                    key = MICROSOFT_PLATFORM,
+                    title = "Microsoft",
+                    subtitle = "OneDrive 账号与连接状态",
+                    accountCount = cloudProviders.count { it.provider.equals("onedrive", ignoreCase = true) },
+                    onClick = { onSelectPlatform(MICROSOFT_PLATFORM) },
+                )
+                PlatformRow(
+                    key = GOOGLE_PLATFORM,
+                    title = "Google Drive",
+                    subtitle = "账号与连接状态",
+                    accountCount = cloudProviders.count { it.provider.equals("google", ignoreCase = true) },
+                    onClick = { onSelectPlatform(GOOGLE_PLATFORM) },
+                )
+            }
+        } else {
+            val platformTitle = if (selectedPlatform == MICROSOFT_PLATFORM) "Microsoft" else "Google Drive"
+            val platformProviders = cloudProviders.filter { provider ->
+                if (selectedPlatform == MICROSOFT_PLATFORM) provider.provider.equals("onedrive", ignoreCase = true)
+                else provider.provider.equals("google", ignoreCase = true)
+            }
+            PimSection(platformTitle, modifier = Modifier.testTag("data-sources-platform-detail")) {
+                OutlinedButton(
+                    onClick = onBackToPlatforms,
+                    modifier = Modifier.testTag("data-sources-platform-back"),
+                ) { Text("返回数据平台") }
+                Text("已连接账号", style = MaterialTheme.typography.titleSmall)
+                if (platformProviders.isEmpty() && !state.isLoading && state.failure == null) {
+                    Text("当前没有已连接账号。")
+                }
+                platformProviders.forEach { provider -> CloudProviderCard(provider) }
+                Text("连接授权需在 Web 设置中完成。")
+                OutlinedButton(
+                    onClick = onOpenWebAuthorization,
+                    modifier = Modifier.testTag("data-sources-open-web"),
+                ) { Text("去 Web 完成授权") }
+                webOpenFailure?.let { failure -> Text(failure, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+
+        PimSection("账号状态", modifier = Modifier.testTag("data-sources-accounts")) {
             if (state.isLoading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().testTag("data-sources-loading"))
                 Text("正在读取云盘账号")
@@ -82,14 +139,6 @@ internal fun DataSourcesContent(
                 )
             }
 
-            if (cloudProviders.isEmpty() && !state.isLoading && state.failure == null) {
-                Text("尚未发现 Microsoft OneDrive 或 Google Drive 账号。")
-            }
-
-            cloudProviders.forEach { provider ->
-                CloudProviderCard(provider)
-            }
-
             OutlinedButton(
                 onClick = onRefresh,
                 enabled = !state.isLoading,
@@ -101,17 +150,33 @@ internal fun DataSourcesContent(
             }
         }
 
-        PimSection("账号授权", modifier = Modifier.testTag("data-sources-authorization")) {
-            Text("添加账号或重新授权，请前往 Web 端设置完成授权。")
-            OutlinedButton(
-                onClick = onOpenWebAuthorization,
-                modifier = Modifier.testTag("data-sources-open-web"),
-            ) {
-                Text("去 Web 完成授权")
+    }
+}
+
+@Composable
+private fun PlatformRow(
+    key: String,
+    title: String,
+    subtitle: String,
+    accountCount: Int,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("data-sources-platform-$key"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                Text("$accountCount 个账号", style = MaterialTheme.typography.bodySmall)
             }
-            webOpenFailure?.let { failure ->
-                Text(failure, color = MaterialTheme.colorScheme.error)
-            }
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
         }
     }
 }
@@ -156,6 +221,9 @@ internal fun FileProviderDto.defaultLabel(): String = when (isDefault) {
     false -> "非默认来源"
     null -> "默认状态未知"
 }
+
+private const val MICROSOFT_PLATFORM = "microsoft"
+private const val GOOGLE_PLATFORM = "google"
 
 private fun openWebSettings(context: Context, apiAddress: String): String? {
     val webSettingsUrl = runCatching {
